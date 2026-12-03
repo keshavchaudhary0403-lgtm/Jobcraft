@@ -6,15 +6,26 @@
 async function jobcraftExtract() {
   const clean = (t) => (t || "").replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
   const text = (el) => (el ? clean(el.innerText || el.textContent || "") : "");
-  // Job description text that keeps the page's bold as **marks** (Jobcraft shows them bold again).
-  // Briefly adds the marks around each bold element, reads the text, then removes them.
+  // Job description text that keeps the page's bold as **marks** and list items as "• " lines (Jobcraft shows them
+  // as headings, bold and bullets again). Briefly adds the marks to the page, reads the text, then removes them.
   const rich = (el) => {
     if (!el) return "";
     const added = [];
+    const put = (node, where, str) => { const t = document.createTextNode(str); node[where](t); added.push(t); };
     for (const b of el.querySelectorAll("strong, b, h1, h2, h3, h4")) {
-      if (b.closest("button") || !(b.innerText || "").trim() || b.parentElement?.closest("strong, b, h1, h2, h3, h4")) continue;
-      const a = document.createTextNode("**"), z = document.createTextNode("**");
-      b.prepend(a); b.append(z); added.push(a, z);
+      if (b.closest("button") || b.parentElement?.closest("strong, b, h1, h2, h3, h4")) continue;
+      // wrap the visible words only, not a line break inside the bold tag
+      const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim() ? 1 : 3) });
+      const firstT = w.nextNode();
+      if (!firstT) continue;
+      let lastT = firstT;
+      for (let n = w.nextNode(); n; n = w.nextNode()) lastT = n;
+      put(firstT, "before", "**"); put(lastT, "after", "**");
+    }
+    for (const li of el.querySelectorAll("li")) {
+      if (/^\s*[•●▪◦‣∙·*\-–—]\s/.test(li.innerText || "")) continue;
+      const ol = li.parentElement?.tagName === "OL";
+      put(li, "prepend", ol ? `${[...li.parentElement.children].indexOf(li) + 1}. ` : "• ");
     }
     try { return clean((el.innerText || el.textContent || "").replace(/\*\*[ \t]*\*\*/g, " ")); }
     finally { added.forEach((n) => n.remove()); }
