@@ -99,13 +99,10 @@ export function StatusDonut({ counts, total, size = 170, className = "mx-auto mt
 
 // Column widths shared by the job rows and their header (JobRowHeader), so labels sit exactly over the values.
 const COL = {
-  company: (wide: boolean) => `hidden min-w-0 shrink-0 sm:block ${wide ? "w-[180px] xl:w-auto xl:flex-[1] xl:shrink" : "w-[180px]"}`,
-  role: (wide: boolean) => `min-w-0 flex-1 ${wide ? "xl:flex-[1.4]" : ""}`,
-  fit: (headed: boolean) => `flex shrink-0 ${headed ? "w-[3.25rem] justify-center" : "w-[7.5rem] justify-end"}`,
-  // Headed lists: Next step gives up part of its share to a gap at the row's end, so Match and the bin sit close to Next step
-  // (company and role keep the same widths).
-  next: (headed: boolean) => `hidden min-w-[180px] xl:block ${headed ? "flex-[0.6]" : "flex-[1.1]"}`,
-  gap: "hidden flex-[0.5] xl:-ml-20 xl:block", // -ml offsets the row gap and the bin's xl:ml-14, so other columns don't move
+  company: (wide: boolean) => `hidden min-w-0 shrink-0 sm:block ${wide ? "w-[180px] xl:w-auto xl:flex-[0.75] xl:shrink" : "w-[180px]"}`,
+  role: (wide: boolean) => `min-w-0 flex-1 ${wide ? "xl:flex-[1.5]" : ""}`,
+  fit: (headed: boolean) => `flex shrink-0 ${headed ? "w-[3.25rem] justify-center xl:ml-6 xl:mr-20" : "w-[7.5rem] justify-end"}`,
+  next: (headed: boolean) => `hidden min-w-[180px] xl:block ${headed ? "flex-[0.75]" : "flex-[1.1]"}`,
 };
 
 /** Column labels for a headed job list (Jobs page). `lead` / `trailing` are spacers matching the rows' extras. */
@@ -119,7 +116,6 @@ export function JobRowHeader({ lead, trailing }: { lead?: React.ReactNode; trail
       <span className={`${COL.next(true)} ${label}`}>Next step</span>
       <span className={`${COL.fit(true)} ${label}`}>Match</span>
       {trailing}
-      <span className={COL.gap} />
     </>
   );
 }
@@ -164,14 +160,13 @@ export function JobRowContent({ a, practised, lead, showNext = true, showTime = 
         </span>
       </span>
       {action ? (
-        <span className={`relative z-10 flex shrink-0 xl:min-w-[180px] ${headed ? "xl:flex-[0.6]" : "xl:flex-[1.1]"}`}>{action}</span>
+        <span className={`relative z-10 flex shrink-0 xl:min-w-[180px] ${headed ? "xl:flex-[0.75]" : "xl:flex-[1.1]"}`}>{action}</span>
       ) : (
         // Kept (empty) for closed jobs too, so every row's columns line up.
         showNext && <span className={`${COL.next(headed)} truncate text-[0.9rem] font-semibold text-ink`} title={next?.cta}>{next && <>{!headed && <span className="font-normal text-muted">Next: </span>}{next.cta}</>}</span>
       )}
       <span className={COL.fit(headed)}>{(fit != null || !headed) && <FitBadge value={fit} size="sm" className="whitespace-nowrap" />}</span>
       {trailing}
-      {headed && <span className={COL.gap} />}
     </>
   );
 }

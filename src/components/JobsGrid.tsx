@@ -255,7 +255,7 @@ export function JobsGrid({
 
       {visible.length > 0 && (
         <div className="hidden items-center gap-4 rounded-t-[22px] border border-line bg-brand-soft px-5 py-3.5 sm:flex xl:gap-6">
-          <JobRowHeader lead={selecting ? <span className="w-[1.3rem] shrink-0" /> : undefined} trailing={<span className="flex w-9 shrink-0 justify-center whitespace-nowrap text-[0.76rem] font-bold uppercase tracking-[0.12em] text-brand-ink xl:ml-14">Delete</span>} />
+          <JobRowHeader lead={selecting ? <span className="w-[1.3rem] shrink-0" /> : undefined} trailing={<span className="flex w-9 shrink-0 justify-center whitespace-nowrap text-[0.76rem] font-bold uppercase tracking-[0.12em] text-brand-ink xl:mx-6">Delete</span>} />
         </div>
       )}
       </div>
@@ -277,7 +277,7 @@ export function JobsGrid({
                   onMouseDown={(e) => e.shiftKey && e.preventDefault()}
                   className={`${row} ${on ? "bg-brand-soft/70" : "hover:bg-line-2/70"}`}
                 >
-                  <JobRowContent a={a} practised={done} lead={<Box on={on} />} headed trailing={<span className="hidden w-9 shrink-0 sm:block xl:ml-14" />} />
+                  <JobRowContent a={a} practised={done} lead={<Box on={on} />} headed trailing={<span className="hidden w-9 shrink-0 sm:block xl:mx-6" />} />
                 </button>
               ) : (
                   // Whole row opens the job (stretched link underneath); Analyse and Delete sit above it.
@@ -293,7 +293,7 @@ export function JobsGrid({
                         </button>
                       ) : undefined}
                       trailing={
-                        <button type="button" disabled={!!busy[a.id] || !!progress} onClick={() => deleteOne(a)} className="btn relative z-10 hidden h-9 w-9 shrink-0 xl:ml-14 btn-danger-soft !rounded-full px-0 sm:inline-flex" aria-label={`Delete ${a.role}`} data-tip="Delete job">
+                        <button type="button" disabled={!!busy[a.id] || !!progress} onClick={() => deleteOne(a)} className="btn relative z-10 hidden h-9 w-9 shrink-0 xl:mx-6 btn-danger-soft !rounded-full px-0 sm:inline-flex" aria-label={`Delete ${a.role}`} data-tip="Delete job">
                           {busy[a.id] === "delete" ? <Spinner /> : <Trash2 size={16} />}
                         </button>
                       }
