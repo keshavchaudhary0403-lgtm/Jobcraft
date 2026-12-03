@@ -6,6 +6,19 @@
 async function jobcraftExtract() {
   const clean = (t) => (t || "").replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]{2,}/g, " ").trim();
   const text = (el) => (el ? clean(el.innerText || el.textContent || "") : "");
+  // Job description text that keeps the page's bold as **marks** (Jobcraft shows them bold again).
+  // Briefly adds the marks around each bold element, reads the text, then removes them.
+  const rich = (el) => {
+    if (!el) return "";
+    const added = [];
+    for (const b of el.querySelectorAll("strong, b, h1, h2, h3, h4")) {
+      if (b.closest("button") || !(b.innerText || "").trim() || b.parentElement?.closest("strong, b, h1, h2, h3, h4")) continue;
+      const a = document.createTextNode("**"), z = document.createTextNode("**");
+      b.prepend(a); b.append(z); added.push(a, z);
+    }
+    try { return clean((el.innerText || el.textContent || "").replace(/\*\*[ \t]*\*\*/g, " ")); }
+    finally { added.forEach((n) => n.remove()); }
+  };
   const first = (...sels) => {
     for (const s of sels) {
       for (const el of document.querySelectorAll(s)) {
@@ -90,7 +103,7 @@ async function jobcraftExtract() {
       ".topcard__flavor--bullet"
     ).split(/[·\n]/)[0].trim();
     const jd = firstEl("#job-details", ".jobs-description__content", ".jobs-box__html-content", ".jobs-description", ".show-more-less-html__markup", ".description__text");
-    if (jd) { out.jd = text(jd); out.how = "page"; }
+    if (jd) { out.jd = rich(jd); out.how = "page"; }
 
     // LinkedIn's newer layout has no stable class names: use the "About the job" heading,
     // and the tab title, which reads "Role | Company | LinkedIn".
@@ -108,8 +121,8 @@ async function jobcraftExtract() {
           // open the full description, as the user would by clicking "more"
           const more = [...box.querySelectorAll("button, a, span[role=button]")].find((b) => /^(…\s*)?(see |show )?more$/i.test((b.innerText || b.getAttribute("aria-label") || "").trim()));
           if (more) { more.click(); await new Promise((r) => setTimeout(r, 600)); }
-          out.jd = text(box)
-            .replace(/^about the job\s*/i, "")
+          out.jd = rich(box)
+            .replace(/^(\*\*)?about the job(\*\*)?\s*/i, "")
             .split("\n")
             .filter((l) => !/^(null|…\s*more|show less|see less)$/i.test(l.trim()))
             .join("\n");
@@ -182,7 +195,7 @@ async function jobcraftExtract() {
       const details = text(document.querySelector('[class*="other-details"]'));
       // key-skill tags sit side by side with no separator - read each tag on its own
       const skills = [...new Set([...document.querySelectorAll('[class*="key-skill"] a, [class*="key-skill"] span[class*="chip"], [class*="key-skill"] [class*="chip"]')].map(text).filter((t) => t && t.length < 60))];
-      out.jd = clean(text(jd) + (details ? "\n\n" + details : "") + (skills.length ? "\n\nKey skills: " + skills.join(", ") : ""));
+      out.jd = clean(rich(jd) + (details ? "\n\n" + details : "") + (skills.length ? "\n\nKey skills: " + skills.join(", ") : ""));
       out.how = "page";
     }
   }
@@ -199,7 +212,7 @@ async function jobcraftExtract() {
       const s = Math.min(t.length, 12000) / 100 + blocks * 3 - links * 2;
       if (s > score) { score = s; best = el; }
     }
-    if (best) { out.jd = text(best); out.how = "guess"; }
+    if (best) { out.jd = rich(best); out.how = "guess"; }
     out.role = out.role || first("h1");
     out.company = out.company || (document.querySelector('meta[property="og:site_name"]')?.content || "").trim();
   }

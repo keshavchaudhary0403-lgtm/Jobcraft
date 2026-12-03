@@ -1,7 +1,8 @@
 /**
  * Shows a job description saved as plain text (from LinkedIn, Naukri, a paste...) the way job boards show it:
  * section headings in bold, groups of lines as bullet lists, and "Label: detail" lines with the label in bold.
- * It only reads the text's shape (short lines, blank lines, bullets), so it works for every saved job, old or new.
+ * It reads the text's shape (short lines, blank lines, bullets), so it works for every saved job, old or new,
+ * and the **bold** the extension keeps from the job page (shown bold here; a line that is all bold is a heading).
  */
 
 type Block = { kind: "h"; text: string } | { kind: "p"; text: string } | { kind: "ul"; items: string[] } | { kind: "ol"; items: string[] };
@@ -12,7 +13,9 @@ const HEAD_WORDS = /\b(responsibilit|requirement|qualification|about|skills?|ben
 
 function isHeading(line: string, nextBlank: boolean, next = ""): boolean {
   const t = line.trim();
-  if (!t || t.length > 70 || BULLET.test(t) || NUMBER.test(t)) return false;
+  if (!t || t.length > 74 || BULLET.test(t)) return false;
+  // "1. **Operational Management:**" / "1. Operational Management:" - a numbered section title
+  if (NUMBER.test(t)) { const c = t.replace(NUMBER, ""); return /^\*\*[^*]+\*\*:?$/.test(c) || (c.endsWith(":") && !c.includes("**") && c.split(/\s+/).length <= 8); }
   if (/^#{1,4}\s/.test(t) || /^\*\*[^*]+\*\*:?$/.test(t)) return true;
   if (/[.,;!?]$/.test(t)) return false;
   if (/:\s+\S/.test(t)) return false; // "Role: Operations Manager" is a detail line, not a heading
@@ -25,7 +28,7 @@ function isHeading(line: string, nextBlank: boolean, next = ""): boolean {
   return words <= 4 && /^[A-Z]/.test(t) && next.trim().length > 60;
 }
 
-const strip = (s: string) => s.replace(/^[\s\-=_*~#]{2,}|[\s\-=_*~]{2,}$/g, "").replace(/^#{1,4}\s+/, "").replace(/^\*\*|\*\*$|\*\*(?=:$)/g, "").replace(/:$/, "").trim();
+const strip = (s: string) => s.replace(/\*\*/g, "").replace(/^[\s\-=_*~#]{2,}|[\s\-=_*~]{2,}$/g, "").replace(/^#{1,4}\s+/, "").replace(/:$/, "").trim();
 
 export function parseJd(raw: string): Block[] {
   const lines = raw.replace(/\r/g, "").split("\n").map((l) => l.replace(/\s+$/, ""));
@@ -78,10 +81,14 @@ export function parseJd(raw: string): Block[] {
 }
 
 const LABEL = /^([^:]{2,48}):\s+(.+)$/;
-const LABELLED = (t: string) => { const m = t.match(LABEL); return !!m && m[1].split(/\s+/).length <= 7 && !/https?$/i.test(m[1]); };
+const LABELLED = (t: string) => { const m = t.replace(/\*\*/g, "").match(LABEL); return !!m && m[1].split(/\s+/).length <= 7 && !/https?$/i.test(m[1]); };
 
 /** "Ground metrics ownership: Act as..." → bold label + text. */
 function Rich({ text }: { text: string }) {
+  // Bold kept from the job page: "**Label:** detail" or bold words inside a sentence.
+  if (/\*\*[^*]+\*\*/.test(text)) {
+    return <>{text.split(/(\*\*[^*]+\*\*)/).map((part, i) => /^\*\*[^*]+\*\*$/.test(part) ? <strong key={i} className="font-semibold text-ink">{part.slice(2, -2)}</strong> : part.replace(/\*\*/g, ""))}</>;
+  }
   const m = text.match(LABEL);
   if (m && LABELLED(text)) {
     return <><strong className="font-semibold text-ink">{m[1].replace(/^\*\*|\*\*$/g, "")}:</strong> {m[2]}</>;
