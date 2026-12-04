@@ -1,6 +1,6 @@
 /** Helpers to spot a job that's already saved: same link, or same company + role. */
 
-/** A link reduced to what identifies the job (no tracking bits, LinkedIn/Naukri made canonical). */
+/** A link reduced to what identifies the job (no tracking bits; LinkedIn, Naukri, Indeed and Glassdoor links made canonical). */
 export function jobKey(url?: string | null) {
   if (!url) return "";
   try {
@@ -13,6 +13,16 @@ export function jobKey(url?: string | null) {
     if (host.endsWith("naukri.com")) {
       const id = (u.pathname.match(/-(\d{9,})\/?$/) || [])[1];
       if (id) return `naukri:${id}`;
+    }
+    // Indeed: the job is "jk" (or "vjk" beside search results), whatever the country site (in.indeed.com, indeed.com...)
+    if (/(^|\.)indeed\./.test(host)) {
+      const id = u.searchParams.get("jk") || u.searchParams.get("vjk");
+      if (id) return `indeed:${id}`;
+    }
+    // Glassdoor: "jl" is the listing, on any of its country sites
+    if (/(^|\.)glassdoor\./.test(host)) {
+      const id = u.searchParams.get("jl");
+      if (id) return `glassdoor:${id}`;
     }
     return `${host}${u.pathname.replace(/\/+$/, "").toLowerCase()}`;
   } catch {

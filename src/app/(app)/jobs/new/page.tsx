@@ -240,7 +240,7 @@ export default function NewJob() {
             autoFocus
             required
             className="thin-scroll block h-[min(60vh,600px)] w-full resize-none border-0 bg-transparent px-5 py-3 text-[0.97rem] leading-relaxed outline-none placeholder:text-faint"
-            placeholder="Paste the full job description here (LinkedIn, Naukri, any site)..."
+            placeholder="Paste the full job description here (LinkedIn, Naukri, Indeed, any site)..."
             value={jd}
             onChange={(e) => setJd(e.target.value)}
           />

@@ -30,6 +30,77 @@ async function jobcraftExtract() {
     try { return clean((el.innerText || el.textContent || "").replace(/\*\*[ \t]*\*\*/g, " ")); }
     finally { added.forEach((n) => n.remove()); }
   };
+  // Job boards (not a company's own site) - their links are never the company's website.
+  const boards = /(linkedin|licdn|naukri|naukimg|infoedge|ambitionbox|indeed|glassdoor|foundit|monster|instahyre|iimjobs|hirist|wellfound|cutshort|shine\.com|timesjobs|apna\.co|internshala|ziprecruiter|google|facebook|twitter|x\.com|instagram|youtube|apple|play\.)/i;
+
+  // A description written as HTML (from the page's job data) -> text with **bold** and "• " bullets, like rich().
+  const fromHtml = (html) => {
+    if (!html) return "";
+    if (!/<[a-z]/i.test(html) && /&lt;/.test(html)) html = new DOMParser().parseFromString(html, "text/html").body.textContent || "";
+    const doc = new DOMParser().parseFromString(html, "text/html"); // parsed only, never run
+    const BLOCK = /^(P|DIV|SECTION|ARTICLE|UL|OL|H[1-6]|TABLE|TR|BLOCKQUOTE|HEADER|FOOTER)$/;
+    let out = "";
+    const mark = () => { const m = out.match(/\s*$/)[0]; out = out.slice(0, out.length - m.length) + "**" + m; }; // ** before trailing space/line break
+    const walk = (n, inBold) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) { out += c.nodeValue.replace(/\s+/g, " "); continue; }
+        if (c.nodeType !== 1 || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(c.tagName)) continue;
+        const t = c.tagName;
+        if (t === "BR") { out += "\n"; continue; }
+        if (t === "LI") { out += "\n• "; walk(c, inBold); out += "\n"; continue; }
+        const bold = !inBold && /^(STRONG|B|H[1-6])$/.test(t) && !!c.textContent.trim();
+        const block = BLOCK.test(t);
+        if (block) out += "\n";
+        if (bold) out += "**";
+        walk(c, inBold || bold);
+        if (bold) mark();
+        if (block) out += "\n";
+      }
+    };
+    walk(doc.body, false);
+    return clean(out.replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\*\*(\s*)\*\*/g, "$1").replace(/^\*\*\s+/gm, "**").replace(/•\s*\n/g, "• "));
+  };
+
+  // The job data most job sites and careers pages embed for search engines (schema.org JobPosting).
+  const ldJob = () => {
+    const found = [];
+    const visit = (x) => {
+      if (!x || typeof x !== "object") return;
+      if (Array.isArray(x)) return x.forEach(visit);
+      const type = [].concat(x["@type"] || []);
+      if (type.includes("JobPosting")) found.push(x);
+      if (x["@graph"]) visit(x["@graph"]);
+    };
+    for (const sc of document.querySelectorAll('script[type="application/ld+json"]')) {
+      try { visit(JSON.parse(sc.textContent || "")); } catch {}
+    }
+    const j = found[0];
+    if (!j) return null;
+    const str = (v) => (typeof v === "string" ? v : v?.name || "").trim();
+    const org = typeof j.hiringOrganization === "string" ? { name: j.hiringOrganization } : j.hiringOrganization || {};
+    const places = [].concat(j.jobLocation || []).map((l) => {
+      const a = l?.address || {};
+      if (typeof a === "string") return a;
+      const city = str(a.addressLocality), region = str(a.addressRegion), country = str(a.addressCountry);
+      return [city, region !== city ? region : ""].filter(Boolean).join(", ") || country;
+    }).filter(Boolean);
+    const remote = /TELECOMMUTE/i.test(String(j.jobLocationType || ""));
+    const site = [org.sameAs, org.url].flat().find((u) => typeof u === "string" && /^https?:/.test(u) && !boards.test(u));
+    return {
+      title: str(j.title),
+      company: str(org.name),
+      logo: typeof org.logo === "string" ? org.logo : org.logo?.url || "",
+      website: site || "",
+      location: places[0] || (remote ? "Remote" : ""),
+      jd: fromHtml(String(j.description || "")),
+    };
+  };
+
+  // Friendly names for job sites (anything else shows its own address).
+  const SITES = [[/indeed\./, "Indeed"], [/glassdoor\./, "Glassdoor"], [/foundit\.|monsterindia\./, "Foundit"], [/monster\./, "Monster"], [/instahyre\./, "Instahyre"],
+    [/iimjobs\./, "iimjobs"], [/hirist\./, "Hirist"], [/wellfound\.|angel\.co$/, "Wellfound"], [/cutshort\./, "Cutshort"], [/shine\.com$/, "Shine"],
+    [/timesjobs\./, "TimesJobs"], [/apna\.co$/, "Apna"], [/internshala\./, "Internshala"], [/ziprecruiter\./, "ZipRecruiter"], [/greenhouse\.io$/, "Greenhouse"],
+    [/lever\.co$/, "Lever"], [/myworkdayjobs\.com$|workday\.com$/, "Workday"], [/ashbyhq\.com$/, "Ashby"], [/smartrecruiters\.com$/, "SmartRecruiters"], [/workable\.com$/, "Workable"]];
   const first = (...sels) => {
     for (const s of sels) {
       for (const el of document.querySelectorAll(s)) {
@@ -48,7 +119,7 @@ async function jobcraftExtract() {
   };
   const selection = clean(String(window.getSelection ? window.getSelection() : ""));
   const host = location.hostname.replace(/^www\./, "");
-  const out = { site: host, url: location.href, company: "", role: "", location: "", jd: "", how: "" };
+  const out = { site: (SITES.find(([re]) => re.test(host)) || [, host])[1], url: location.href, company: "", role: "", location: "", jd: "", how: "" };
 
   // ---------- LinkedIn ----------
   if (/(^|\.)linkedin\.com$/.test(host)) {
@@ -211,6 +282,61 @@ async function jobcraftExtract() {
     }
   }
 
+  // ---------- Indeed (a job page, or the job open beside the search results) ----------
+  else if (/(^|\.)indeed\./.test(host)) {
+    const q = new URL(location.href).searchParams;
+    const jk = q.get("jk") || q.get("vjk");
+    if (jk) out.url = `${location.origin}/viewjob?jk=${jk}`;
+    // Newer layout: data-testid markers (vj-...). Older layout: jobsearch-* ids and classes.
+    const pane = document.querySelector('[data-testid="viewjob-main-content"], #jobsearch-ViewjobPaneWrapper, .jobsearch-RightPane, .jobsearch-ViewJobLayout') || document;
+    const inPane = (...sels) => { for (const sel of sels) { const t = text(pane.querySelector(sel)); if (t) return t; } return ""; };
+    out.role = inPane('[data-testid="vj-job-title"]', '[data-testid="jobsearch-JobInfoHeader-title"]', "h1.jobsearch-JobInfoHeader-title", ".jobsearch-JobInfoHeader-title")
+      .split("\n")[0].replace(/\s*-\s*job post$/i, "").trim();
+    const meta = text(pane.querySelector('[data-testid="company-info-metadata"]')).split("\n").map((l) => l.trim()).filter(Boolean);
+    out.company = (meta[0] || inPane('[data-testid="inlineHeader-companyName"]', '[data-company-name="true"]', ".jobsearch-CompanyInfoContainer a")).split("\n")[0].trim();
+    out.location = (meta.find((l, k) => k > 0 && !/^\d(\.\d)?$|reviews?|out of 5/i.test(l)) ||
+      inPane('[data-testid="inlineHeader-companyLocation"]', '[data-testid="job-location"]', '[data-testid="jobsearch-JobInfoHeader-companyLocation"]')).split("\n")[0].replace(/^•\s*/, "").trim();
+    // the description: the biggest block next to the "Full job description" heading, or the older #jobDescriptionText
+    const head = pane.querySelector('[data-testid="vj-job-description-heading"]');
+    const jd = pane.querySelector("#jobDescriptionText, .jobsearch-jobDescriptionText") ||
+      (head ? [...head.parentElement.children].filter((e) => e !== head).sort((a, b) => (b.innerText || "").length - (a.innerText || "").length)[0] : null);
+    if (jd && text(jd).length > 100) { out.jd = rich(jd); out.how = "page"; }
+    out.noGuess = true; // the rest of the page is the search results
+  }
+
+  // ---------- Glassdoor ----------
+  else if (/(^|\.)glassdoor\./.test(host)) {
+    // the open job's id: in the address on a job page; beside search results, in the job title's link
+    const titleLink = document.querySelector('[data-test="job-title"]')?.closest("a");
+    const jl = new URL(location.href).searchParams.get("jl") || (titleLink ? new URL(titleLink.href, location.href).searchParams.get("jl") : null);
+    if (jl) out.url = `${location.origin}${titleLink ? new URL(titleLink.href, location.href).pathname : location.pathname}?jl=${jl}`;
+    out.role = first('[data-test="job-title"]', 'h1[id^="jd-job-title"]', '[class*="JobDetails_jobTitle"]', "h1").split("\n")[0].trim();
+    out.company = first('[data-test="employer-name"]', '[class*="EmployerProfile_employerName"]', '[class*="EmployerProfile_profileContainer"] h4')
+      .split("\n")[0].replace(/\s*\d(\.\d)?\s*★?\s*$/, "").trim();
+    out.location = first('[data-test="location"]', '[class*="JobDetails_location"]').split("\n")[0].trim();
+    const jd = document.querySelector('[class*="JobDetails_jobDescription"], [data-test="jobDescriptionContent"], .jobDescriptionContent');
+    if (jd) {
+      const more = [...(jd.parentElement || jd).querySelectorAll("button")].find((b) => /^show more$/i.test((b.innerText || "").trim()));
+      if (more) { more.click(); await new Promise((r) => setTimeout(r, 500)); }
+      if (text(jd).length > 100) { out.jd = rich(jd); out.how = "page"; }
+    }
+    out.noGuess = true;
+  }
+
+  // ---------- Any site: the job data the page embeds (Foundit, Greenhouse, Lever, Workday, Indeed job pages...) ----------
+  // Fills whatever the site-specific reading above left empty.
+  if (!/(^|\.)linkedin\.com$/.test(host)) {
+    const ld = ldJob();
+    if (ld) {
+      out.role = out.role || ld.title;
+      out.company = out.company || ld.company;
+      out.location = out.location || ld.location;
+      out.website = out.website || ld.website;
+      if (ld.logo && /^https:/.test(ld.logo)) out.ldLogo = ld.logo;
+      if (!out.jd && ld.jd.split(/\s+/).length >= 30) { out.jd = ld.jd; out.how = "page"; }
+    }
+  }
+
   // ---------- Any other careers page: the biggest block of readable text ----------
   if (!out.jd && !out.noGuess) {
     let best = null, score = 0;
@@ -238,10 +364,12 @@ async function jobcraftExtract() {
       .sort((x, y) => (y.naturalWidth || y.width) - (x.naturalWidth || x.width))[0];
     if (logo) out.logoUrl = logo.currentSrc || logo.src;
     // a link the page labels as the company's website (Naukri shows "<Company> website")
-    const boards = /(linkedin|licdn|naukri|naukimg|infoedge|ambitionbox|indeed|glassdoor|google|facebook|twitter|x\.com|instagram|youtube|apple|play\.)/i;
     const site = [...document.querySelectorAll('a[href^="http"]')].find((l) => /website/i.test(l.innerText || l.getAttribute("aria-label") || "") && !boards.test(l.href));
-    if (site) out.website = site.href;
+    if (site && !out.website) out.website = site.href;
   }
+
+  if (!out.logoUrl && out.ldLogo) out.logoUrl = out.ldLogo;
+  delete out.ldLogo;
 
   // The user's highlighted text always wins - it's what they chose.
   if (selection.split(/\s+/).length >= 30) { out.jd = selection; out.how = "selection"; }

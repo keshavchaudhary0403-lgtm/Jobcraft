@@ -20,6 +20,10 @@ const ICON = {
 function siteIcon(site) {
   if (site === "LinkedIn") return '<span class="chip-ico ico-li">in</span>';
   if (site === "Naukri") return '<span class="chip-ico ico-nk">N</span>';
+  if (site === "Indeed") return '<span class="chip-ico ico-id">i</span>';
+  if (site === "Glassdoor") return '<span class="chip-ico ico-gd">G</span>';
+  // other job sites: their first letter; a careers page: a page icon
+  if (/^[A-Z][A-Za-z]+$/.test(site || "")) return `<span class="chip-ico ico-web">${esc(site[0])}</span>`;
   return `<span class="chip-ico ico-web">${ICON.doc.replace(/24/g, "18")}</span>`;
 }
 
@@ -56,11 +60,11 @@ async function read(force = false) {
   current = { tabId: tab.id, url, job: null };
 
   if (!/^https?:/.test(url)) {
-    return empty(ICON.doc, "Open a job to send it", "Go to a job on LinkedIn, Naukri or a company careers page.", howTo());
+    return empty(ICON.doc, "Open a job to send it", "Go to a job on LinkedIn, Naukri, Indeed, Glassdoor or any company careers page.", howTo());
   }
   const origin = new URL(url).origin;
   if ([BASE, "http://localhost:3000"].some((t) => url.startsWith(t))) {
-    return empty(ICON.check, "You're in Jobcraft", "Switch to a job tab (LinkedIn, Naukri or a careers page) and it shows up here.");
+    return empty(ICON.check, "You're in Jobcraft", "Switch to a job tab (LinkedIn, Naukri, Indeed, a careers page...) and it shows up here.");
   }
   const allowed = await chrome.permissions.contains({ origins: [origin + "/*"] });
   if (!allowed) {
@@ -91,7 +95,7 @@ async function read(force = false) {
 }
 
 function howTo() {
-  return `<ol class="steps"><li><span>1</span>Open a job on LinkedIn or Naukri</li><li><span>2</span>Check the details here</li><li><span>3</span>Send it - then click Analyse job in Jobcraft</li></ol>`;
+  return `<ol class="steps"><li><span>1</span>Open a job on LinkedIn, Naukri, Indeed or any job site</li><li><span>2</span>Check the details here</li><li><span>3</span>Send it - then click Analyse job in Jobcraft</li></ol>`;
 }
 
 function render(job) {
