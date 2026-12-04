@@ -1,5 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/server";
-import { JOB_BOARDS } from "@/lib/company-domain";
+import { JOB_BOARDS, baseName } from "@/lib/company-domain";
 
 /** A company website reduced to its domain (acme.co.in), or null for job boards / junk. */
 export function toDomain(site?: string | null): string | null {
@@ -22,6 +22,13 @@ const norm = (s: string) =>
  * exactly (a near-miss like "Curefit" -> "curefit.jp" is a different company, so it's rejected).
  */
 export async function findDomain(company: string): Promise<string | null> {
+  // "CoreWeave APAC" has no website of its own - try the brand name ("CoreWeave") when the full name finds nothing.
+  const full = await searchDomain(company);
+  const base = baseName(company);
+  return full ?? (base.toLowerCase() !== company.trim().toLowerCase() ? await searchDomain(base) : null);
+}
+
+async function searchDomain(company: string): Promise<string | null> {
   const id = process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID;
   const want = norm(company);
   if (!id || want.length < 2) return null;

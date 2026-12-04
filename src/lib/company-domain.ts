@@ -13,6 +13,13 @@ export function companyDomain(name: string, jobUrl?: string | null): string | nu
       }
     } catch {}
   }
-  const slug = name.toLowerCase().replace(/\(.*?\)/g, "").replace(/&/g, "and").replace(/\b(pvt|private|ltd|limited|inc|llp|technologies|technology|solutions|india)\b/g, "").replace(/[^a-z0-9]/g, "");
+  const slug = baseName(name).toLowerCase().replace(/&/g, "and").replace(/\b(pvt|private|ltd|limited|inc|llp|technologies|technology|solutions)\b/g, "").replace(/[^a-z0-9]/g, "");
   return slug.length >= 2 ? `${slug}.com` : null;
+}
+
+/** Regional / legal add-ons at the end of a name, not part of the brand: "CoreWeave APAC" -> "CoreWeave", "Acme India Pvt Ltd" -> "Acme". */
+const ADDONS = /([\s,]+(apac|emea|amer|americas|asia[- ]pacific|asia|pacific|apj|anz|mena|india|global|international|worldwide|pte|gmbh|b\.?v|plc|ag|llc|pvt|private|ltd|limited|inc|llp|corp|co)\.?)+$/i;
+export function baseName(name: string) {
+  const b = name.replace(/\(.*?\)/g, " ").replace(/\s{2,}/g, " ").trim().replace(ADDONS, "").trim();
+  return b.length >= 2 ? b : name.trim();
 }

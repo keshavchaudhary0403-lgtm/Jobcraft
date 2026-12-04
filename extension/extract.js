@@ -301,6 +301,10 @@ async function jobcraftExtract() {
     const jd = pane.querySelector("#jobDescriptionText, .jobsearch-jobDescriptionText") ||
       (head ? [...head.parentElement.children].filter((e) => e !== head).sort((a, b) => (b.innerText || "").length - (a.innerText || "").length)[0] : null);
     if (jd && text(jd).length > 100) { out.jd = rich(jd); out.how = "page"; }
+    // Indeed shows some employers' logos (no alt text): in the job's own header, or on its card in the results
+    const logoImg = [...document.querySelectorAll('[data-testid="brandingLogo"] img, [data-testid="jobsearch-CompanyAvatar-image"], [data-testid="viewjob-main-content"] img[src*="logo"]')]
+      .find((img) => { const card = img.closest("td, li, [data-testid='viewjob-main-content']"); const t = card?.innerText || ""; return t.includes(out.company) && t.includes(out.role); });
+    if (logoImg && (logoImg.currentSrc || logoImg.src).startsWith("https://")) out.logoUrl = logoImg.currentSrc || logoImg.src;
     out.noGuess = true; // the rest of the page is the search results
   }
 
@@ -362,7 +366,7 @@ async function jobcraftExtract() {
     const logo = [...document.querySelectorAll("img")]
       .filter((i) => key(i.alt).includes(ck) && /logo|company/i.test(i.alt || "") && (i.currentSrc || i.src).startsWith("https://"))
       .sort((x, y) => (y.naturalWidth || y.width) - (x.naturalWidth || x.width))[0];
-    if (logo) out.logoUrl = logo.currentSrc || logo.src;
+    if (logo && !out.logoUrl) out.logoUrl = logo.currentSrc || logo.src;
     // a link the page labels as the company's website (Naukri shows "<Company> website")
     const site = [...document.querySelectorAll('a[href^="http"]')].find((l) => /website/i.test(l.innerText || l.getAttribute("aria-label") || "") && !boards.test(l.href));
     if (site && !out.website) out.website = site.href;
