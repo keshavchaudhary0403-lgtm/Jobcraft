@@ -125,6 +125,7 @@ export function JobView({
                 <button key={label} onClick={on} className="btn btn-ghost h-9 px-3.5 text-[0.86rem]"><Icon size={14} /> {label}</button>
               ))}
               {app.job_url && <a href={app.job_url} target="_blank" rel="noreferrer" className="btn btn-ghost h-9 px-3.5 text-[0.86rem]">Listing <ExternalLink size={13} /></a>}
+              {app.listing_closed_at && <span className="chip bg-bad-soft text-bad" data-tip={`Found closed on ${fmtDate(app.listing_closed_at)}`}>Listing closed</span>}
               <button onClick={remove} className="btn btn-danger-soft h-9 w-9 px-0" aria-label="Delete job" data-tip="Delete this job"><Trash2 size={15} /></button>
             </div>
           </div>
@@ -150,7 +151,7 @@ export function JobView({
         </div>
       </section>
 
-      <StageTracker app={app} onChange={update} />
+      <StageTracker app={app} onChange={update} onWrite={() => setTab("outreach")} />
 
       {/* ── Chapters ── */}
       <nav className="grid grid-cols-2 gap-3 md:grid-cols-4 fade-up">

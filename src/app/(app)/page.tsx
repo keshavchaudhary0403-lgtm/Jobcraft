@@ -10,6 +10,11 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getSettings, monthStartIST } from "@/lib/ai";
 import { resumeHealth } from "@/lib/resume-health";
 import { journey } from "@/lib/journey";
+import { HomeTracker } from "@/components/HomeTracker";
+import { FollowUps } from "@/components/FollowUps";
+import { ListingCheck } from "@/components/ListingCheck";
+import { followUp } from "@/lib/followups";
+import { stageDates } from "@/lib/stages";
 
 function greeting() {
   const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours();
@@ -44,7 +49,7 @@ export default async function Home() {
   // Search score
   const fits = live.filter((a) => a.analysis).map((a) => (a.analysis as Analysis).fit_score * 10);
   const avg = fits.length ? Math.round(fits.reduce((t, x) => t + x, 0) / fits.length) : null;
-  const week = lastWeek().map((d) => ({ ...d, n: all.filter((a) => a.applied_on === d.key).length }));
+  const week = lastWeek().map((d) => ({ ...d, n: all.filter((a) => stageDates(a).applied?.slice(0, 10) === d.key).length }));
   const thisWeek = week.reduce((t, d) => t + d.n, 0);
   const GOAL = 5;
   const saved = live.filter((a) => a.status === "saved");
@@ -76,6 +81,7 @@ export default async function Home() {
 
   return (
     <div className="space-y-5">
+      <ListingCheck />
       {/* ── Hero band ── */}
       <section className="dark-card hero-band flex flex-col justify-center overflow-hidden fade-up">
         <div className="p-6 sm:p-7">
@@ -112,7 +118,9 @@ export default async function Home() {
           </span>
         </Link>
       ) : (
-        <div>
+        <div className="space-y-5">
+          <FollowUps jobs={all.filter((a) => followUp(a, lastWeek()[6].key).due).map((a) => ({ id: a.id, company: a.company, role: a.role, days: followUp(a, lastWeek()[6].key).days, job_url: a.job_url, company_domain: a.company_domain, company_logo: a.company_logo }))} />
+          <HomeTracker jobs={all} today={lastWeek()[6].key} />
           <section className="fade-up">
             <h2 className="mb-3 text-[1.6rem] font-bold leading-none">Your jobs</h2>
             {/* Same compact list as the Jobs page: latest 6, with a search across every live job. */}

@@ -156,6 +156,7 @@ export function JobRowContent({ a, practised, lead, showNext = true, showTime = 
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-display text-[1.05rem] font-bold leading-snug text-ink" title={a.role}>{a.role}</span>
           {a.status !== "saved" && <span className={`chip shrink-0 ${st.cls}`}>{st.label}</span>}
+          {a.listing_closed_at && !["rejected", "withdrawn", "offer"].includes(a.status) && <span className="chip shrink-0 bg-bad-soft text-bad" data-tip="The job listing has been taken down">Listing closed</span>}
         </span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.88rem] text-muted">
           <span className="truncate font-semibold text-ink sm:hidden">{a.company}</span>

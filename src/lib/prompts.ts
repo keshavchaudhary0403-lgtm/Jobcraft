@@ -7,6 +7,7 @@
  * the same effect as "keep one chat open" in the original workflow.
  */
 import { hiringLabel } from "./hiring-contact";
+import { JD_GUARD, wrapJd } from "./untrusted";
 import type { Application, Profile } from "./types";
 
 export type StepKey =
@@ -250,7 +251,7 @@ export function buildSystemPrompt(opts: {
       app.hiring_contact ? `Hiring contact: ${hiringLabel(app.hiring_contact)}` : "",
       "",
       "--- JOB DESCRIPTION ---",
-      app.jd,
+      wrapJd(app.jd),
     );
     const an = app.analysis as {
       real_problem?: string;
@@ -271,6 +272,7 @@ export function buildSystemPrompt(opts: {
     }
   }
   lines.push("=== END CANDIDATE FILE ===");
+  lines.push("", JD_GUARD);
   return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 

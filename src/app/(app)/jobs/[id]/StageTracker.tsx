@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Check, RotateCcw } from "lucide-react";
+import { BellRing, Check, RotateCcw } from "lucide-react";
+import { followUp, todayIST } from "@/lib/followups";
 import type { Application, Status } from "@/lib/types";
 import { STATUS_META } from "@/components/ui";
 import { Modal } from "@/components/client-ui";
@@ -17,7 +18,9 @@ type Dialog = { stage: Status; mode: "move" | "edit"; date: string } | null;
  * Where this job stands: Saved → Applied → Interviewing → Offer, or ended (Rejected / Withdrawn).
  * Every stage after Saved carries the date the user gives when moving the job there, and it can be corrected.
  */
-export function StageTracker({ app, onChange }: { app: Application; onChange: (patch: Partial<Application>) => Promise<void> }) {
+export function StageTracker({ app, onChange, onWrite }: { app: Application; onChange: (patch: Partial<Application>) => Promise<void>; /** open Outreach to write the follow-up */ onWrite?: () => void }) {
+  const [day] = useState(todayIST);
+  const fu = followUp(app, day);
   const dates = stageDates(app);
   const at = reached(app);
   const ended = (ENDINGS as readonly string[]).includes(app.status);
@@ -89,6 +92,13 @@ export function StageTracker({ app, onChange }: { app: Application; onChange: (p
         </div>
       ) : (
         <div className="flex items-center gap-1.5">
+          {fu.due && (
+            <span className="mr-1 flex items-center gap-1.5 rounded-full bg-clay-soft py-1 pl-3 pr-1 text-[0.8rem] font-semibold text-clay-ink" data-tip={`No reply ${fu.days} days after applying`}>
+              <BellRing size={13} /> Follow-up due
+              {onWrite && <button onClick={onWrite} className="rounded-full bg-clay px-2.5 py-0.5 text-white hover:bg-clay-ink">Write</button>}
+              <button disabled={busy} onClick={() => save({ stage_dates: { ...dates, followed_up: day } })} className="rounded-full bg-card px-2.5 py-0.5 text-clay-ink hover:bg-white" data-tip="I've followed up - remind me again in a week">Sent</button>
+            </span>
+          )}
           {ENDINGS.map((e) => (
             <button key={e} onClick={() => open(e)} className="btn btn-ghost h-8 px-3 text-[0.8rem] text-muted">{LABEL[e]}</button>
           ))}

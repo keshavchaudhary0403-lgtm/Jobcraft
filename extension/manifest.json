@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Jobcraft - Send job",
-  "version": "1.8.1",
-  "description": "A Jobcraft side panel: send the job you're viewing (LinkedIn, Naukri, Indeed, Glassdoor, Foundit or any careers page) to your Jobcraft.",
+  "version": "1.9.0",
+  "description": "Jobcraft side panel: send the job you're viewing (LinkedIn, Naukri, Indeed, Glassdoor or any careers page) to Jobcraft, autofill applications, and track them.",
   "action": {
     "default_title": "Open Jobcraft",
     "default_icon": {
@@ -27,7 +27,8 @@
     "scripting",
     "storage",
     "activeTab",
-    "tabs"
+    "tabs",
+    "alarms"
   ],
   "host_permissions": [
     "https://www.linkedin.com/*",
@@ -50,9 +51,33 @@
     "https://*.myworkdayjobs.com/*",
     "https://jobs.ashbyhq.com/*",
     "https://d2q79iu7y748jz.cloudfront.net/*",
-    "https://media.glassdoor.com/*"
+    "https://media.glassdoor.com/*",
+    "https://*.smartrecruiters.com/*",
+    "https://*.workable.com/*",
+    "https://*.lever.co/*",
+    "https://*.ashbyhq.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://*.lever.co/*",
+        "https://*.ashbyhq.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.smartrecruiters.com/*",
+        "https://*.workable.com/*",
+        "https://www.linkedin.com/jobs/*",
+        "https://*.indeed.com/*",
+        "https://www.naukri.com/*"
+      ],
+      "js": [
+        "confirm.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
   ]
 }

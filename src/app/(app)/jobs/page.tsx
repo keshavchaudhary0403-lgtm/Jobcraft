@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { JobsGrid } from "@/components/JobsGrid";
+import { ListingCheck } from "@/components/ListingCheck";
 import { requireUser } from "@/lib/auth";
 import type { Application } from "@/lib/types";
 
@@ -18,6 +19,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const practised = new Set((sessions ?? []).map((s) => s.application_id).filter(Boolean) as string[]);
   return (
     <div className="space-y-6">
+      <ListingCheck />
       {/* Header */}
       <header className="flex flex-wrap items-end justify-between gap-4 pt-2 fade-up">
         <div>

@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { JD_GUARD } from "./untrusted";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO, demoStructured } from "./demo";
@@ -238,7 +239,7 @@ export async function runStructured<T>(opts: {
       ...claudeFallback(opts.model),
       model: opts.model,
       max_tokens: 16000,
-      system: opts.instructions,
+      system: `${opts.instructions}\n\n${JD_GUARD}`,
       messages: [{ role: "user", content }],
       output_config: { effort: claudeEffort(effort), format: { type: "json_schema", schema: opts.schema as Record<string, unknown> } },
       metadata: { user_id: opts.userId },
@@ -264,7 +265,7 @@ export async function runStructured<T>(opts: {
         ];
   const res = await openai().responses.create({
     model: opts.model,
-    instructions: opts.instructions,
+    instructions: `${opts.instructions}\n\n${JD_GUARD}`,
     input,
     reasoning: { effort },
     text: { format: { type: "json_schema", name: opts.name, schema: opts.schema as Record<string, unknown>, strict: true } },

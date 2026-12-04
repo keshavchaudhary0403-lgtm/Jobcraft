@@ -194,6 +194,8 @@ async function jobcraftExtract() {
     if (!out.company && parts.length >= 2) out.company = parts[1];
     // The open job's panel (not the job list on the left, not the rest of the page)
     const pane = paneFor(id, out.role);
+    // LinkedIn says so on the job itself when the employer stopped taking applications
+    out.closed = /no longer accepting applications/i.test((pane || document.querySelector("main"))?.innerText || "");
     if (!out.jd && pane) {
       const head = [...pane.querySelectorAll("h2, h3, h4, p, span, div")].filter((e) => /^about the job$/i.test((e.innerText || "").trim())).pop();
       if (head) {
@@ -305,6 +307,7 @@ async function jobcraftExtract() {
     const logoImg = [...document.querySelectorAll('[data-testid="brandingLogo"] img, [data-testid="jobsearch-CompanyAvatar-image"], [data-testid="viewjob-main-content"] img[src*="logo"]')]
       .find((img) => { const card = img.closest("td, li, [data-testid='viewjob-main-content']"); const t = card?.innerText || ""; return t.includes(out.company) && t.includes(out.role); });
     if (logoImg && (logoImg.currentSrc || logoImg.src).startsWith("https://")) out.logoUrl = logoImg.currentSrc || logoImg.src;
+    out.closed = /this job has expired|no longer (available|accepting)/i.test(pane === document ? "" : pane.innerText || "");
     out.noGuess = true; // the rest of the page is the search results
   }
 
@@ -374,6 +377,18 @@ async function jobcraftExtract() {
 
   if (!out.logoUrl && out.ldLogo) out.logoUrl = out.ldLogo;
   delete out.ldLogo;
+
+  // A listing the site marks as closed (LinkedIn and Indeed are read above, from the job's own panel)
+  if (out.closed === undefined) {
+    const top = (document.querySelector("main") || document.body)?.innerText?.slice(0, 4000) || "";
+    out.closed = /this job (has expired|is no longer (available|open|accepting))|job (posting )?(has )?(expired|been closed|been removed)|no longer accepting applications|position (has been )?filled|the job you('re| are) looking for (is no longer|has been)|this (position|posting|job) is (closed|no longer)/i.test(top);
+  }
+
+  // An application form on the page (or a job board's form embedded in it): the panel offers Autofill
+  const fields = [...document.querySelectorAll("input, textarea, select")].filter((el) => !/hidden|submit|button|search|checkbox|radio|image|reset/i.test(el.type || "") && el.offsetParent !== null && !el.closest("header, nav, [role='search']"));
+  const formy = (el) => /mail|name|phone|mobile|resume|cv|linkedin/i.test(`${el.name} ${el.id} ${el.type} ${el.autocomplete} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("placeholder") || ""}`);
+  out.isForm = [...document.querySelectorAll("iframe")].some((fr) => /greenhouse\.io|lever\.co|ashbyhq\.com|myworkdayjobs|smartrecruiters|workable/i.test(fr.src || "")) ||
+    (fields.length >= 3 && fields.filter(formy).length >= 2);
 
   // The user's highlighted text always wins - it's what they chose.
   if (selection.split(/\s+/).length >= 30) { out.jd = selection; out.how = "selection"; }

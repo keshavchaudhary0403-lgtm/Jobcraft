@@ -100,7 +100,10 @@ function howTo() {
 
 function render(job) {
   if (!job || (!job.jd && !job.role)) {
-    return empty(ICON.doc, "No job on this page", "Open a single job's page. Or highlight the job description, then press recheck below.", howTo());
+    empty(ICON.doc, "No job on this page", "Open a single job's page. Or highlight the job description, then press recheck below.", job?.isForm ? "" : howTo());
+    if (job?.isForm) { app.insertAdjacentHTML("afterbegin", autofillCard()); wireAutofill(); }
+    showApplied();
+    return;
   }
   const status = job.words >= 80 ? `<span class="pill ok">✓ Found</span>` : job.words >= 30 ? `<span class="pill warn">Short</span>` : `<span class="pill bad">No description</span>`;
   const how = job.how === "selection" ? `<div class="note good">Using the text you highlighted.</div>`
@@ -112,6 +115,7 @@ function render(job) {
         .join("")}</div></div>`
     : "";
   app.innerHTML = `
+    ${job.isForm ? autofillCard() : ""}
     <div class="card">
       <div class="head">${job.logoUrl ? `<img class="co-logo" src="${esc(job.logoUrl)}" alt="" />` : siteIcon(job.site)}<div class="head-text"><b>${esc(job.site)}</b><span>${esc(job.url.replace(/^https?:\/\/(www\.)?/, ""))}</span></div>${status}</div>
       <div class="fields">
@@ -120,13 +124,17 @@ function render(job) {
         <div><label>Location</label><input class="field" id="location" value="${esc(job.location)}" placeholder="City (optional)" /></div>
       </div>
     </div>
+    ${job.closed ? `<div class="note warn"><b>This listing is closed.</b>&nbsp;The company no longer takes applications for it.</div>` : ""}
     ${team}
     ${job.jd ? `<div class="card"><div class="desc-head"><b>Job description</b><span class="pill info">${job.words} words</span></div><div class="desc">${esc(job.jd).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>").replace(/\*\*/g, "")}</div></div>` : ""}
     ${how}
     ${job.waiting && job.words < 30 ? `<div class="note warn">LinkedIn is still loading this job. Press Recheck in a moment.</div>` : job.words < 30 ? `<div class="note warn">Can't find the description? Highlight it on the page, then press Recheck.</div>` : ""}
     <div class="actions" id="actions"></div>`;
   renderActions(job);
+  if (job.isForm) wireAutofill();
+  showApplied();
   if (!known.has(current.url)) checkSaved(job);
+  else reportClosed(job, known.get(current.url));
 }
 
 /*
@@ -168,7 +176,7 @@ async function checkSaved(job) {
     const res = await fetch(`${BASE}/api/jobs/check`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: job.url, company: job.company, role: job.role, location: job.location }) });
     if (!res.ok) return;
     const { match } = await res.json();
-    if (match) known.set(url, { kind: "exists", ...match });
+    if (match) { known.set(url, { kind: "exists", ...match }); reportClosed(job, match); }
     if (current.url === url && current.job) renderActions(current.job);
   } catch {}
 }
@@ -250,3 +258,98 @@ chrome.tabs.onUpdated.addListener((id, info, tab) => {
 chrome.windows.onFocusChanged.addListener(() => later(200));
 
 read(true);
+
+
+/* ---------- Closed listing: tell Jobcraft, so the saved job shows "Listing closed" ---------- */
+const closedSent = new Set();
+function reportClosed(job, match) {
+  if (!job?.closed || !match?.id || closedSent.has(match.id)) return;
+  closedSent.add(match.id);
+  fetch(`${BASE}/api/jobs/listings`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: match.id, closed: true }) }).catch(() => {});
+}
+
+/* ---------- Applied automatically (background.js saw the "application submitted" page) ---------- */
+async function showApplied() {
+  const { lastApplied: e } = await chrome.storage.session.get("lastApplied").catch(() => ({}));
+  document.getElementById("applied")?.remove();
+  if (!e || Date.now() - e.at > 15 * 60e3 || !current.url) return;
+  let sameSite = false;
+  try { sameSite = new URL(e.url).hostname === new URL(current.url).hostname; } catch {}
+  if (!sameSite) return;
+  let html = "";
+  if (e.marked) html = `<div class="strip good" id="applied"><span class="strip-ico">${ICON.tick}</span><div><b>Marked as applied</b><span>${esc(e.marked.role)} at ${esc(e.marked.company)} - today. <a class="inline-link" target="_blank" href="${BASE}/jobs/${esc(e.marked.id)}">Open in Jobcraft</a></span></div></div>`;
+  else if (e.already) html = `<div class="strip info" id="applied"><span class="strip-ico">${ICON.tick}</span><div><b>Application sent</b><span>${esc(e.already.role)} at ${esc(e.already.company)} was already tracked as ${esc(e.already.status)}.</span></div></div>`;
+  else if (e.choices) html = `<div class="card" id="applied"><div class="desc-head"><b>You applied - which job was it?</b></div><div class="people">${e.choices.map((c) => `<button class="person pick" data-id="${esc(c.id)}"><span class="person-text"><b>${esc(c.role)}</b><span>${esc(c.company)}${c.location ? ` · ${esc(c.location)}` : ""}</span></span></button>`).join("")}</div></div>`;
+  else if (e.none) html = `<div class="strip warn" id="applied"><span class="strip-ico">${ICON.copy}</span><div><b>Application sent</b><span>This job isn't in Jobcraft yet. Save it from its listing to track it.</span></div></div>`;
+  if (!html) return;
+  app.insertAdjacentHTML("afterbegin", html);
+  for (const b of document.querySelectorAll("#applied .pick")) {
+    b.onclick = async () => {
+      const res = await fetch(`${BASE}/api/jobs/applied`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: b.dataset.id }) }).then((r) => r.json()).catch(() => ({}));
+      await chrome.storage.session.set({ lastApplied: { ...e, ...res, choices: undefined } });
+      showApplied();
+    };
+  }
+}
+chrome.storage.onChanged.addListener((c, area) => { if (area === "session" && c.lastApplied) showApplied(); });
+
+/* ---------- Autofill the application form on this page ---------- */
+function autofillCard() {
+  return `<div class="card" id="autofill">
+    <div class="desc-head"><b>Application form</b><span class="pill info">Autofill</span></div>
+    <p class="muted" style="margin:0 0 10px">Fill this form from your Jobcraft profile and saved answers. Nothing is submitted - you check and send it.</p>
+    <button class="btn btn-clay" id="fill">Autofill this form</button>
+    <div class="af-out"></div>
+  </div>`;
+}
+
+function wireAutofill() {
+  const b = document.getElementById("fill");
+  if (b) b.onclick = autofill;
+}
+
+async function autofill() {
+  const btn = document.getElementById("fill");
+  const out = document.querySelector("#autofill .af-out");
+  btn.disabled = true;
+  btn.textContent = "Filling...";
+  let data = null;
+  try {
+    const r = await fetch(`${BASE}/api/profile/apply`, { credentials: "include" });
+    if (r.ok) data = await r.json();
+  } catch {}
+  if (!data) {
+    btn.disabled = false;
+    btn.textContent = "Autofill this form";
+    out.innerHTML = `<div class="note warn" style="margin-top:10px">Log in to <a class="inline-link" href="${BASE}" target="_blank">Jobcraft</a> first, then press Autofill again.</div>`;
+    return;
+  }
+  const res = await chrome.scripting.executeScript({ target: { tabId: current.tabId, allFrames: true }, func: jobcraftAutofill, args: [data] }).catch(() => []);
+  const sum = res.reduce((t, r) => ({ filled: t.filled + (r.result?.filled || 0), open: [...t.open, ...(r.result?.open || [])], files: t.files + (r.result?.files || 0) }), { filled: 0, open: [], files: 0 });
+  const missing = ["notice_period", "expected_ctc", "phone"].filter((k) => !data.fields[k]);
+  btn.disabled = false;
+  btn.textContent = "Autofill again";
+  out.innerHTML = `
+    <div class="note ${sum.filled ? "good" : "warn"}" style="margin-top:10px">${sum.filled ? `Filled <b>&nbsp;${sum.filled} field${sum.filled > 1 ? "s" : ""}&nbsp;</b> (outlined in orange). Check them, then submit yourself.` : "Nothing to fill - the fields are filled already, or this form isn't readable."}</div>
+    ${sum.files ? `<div class="note" style="margin-top:8px">Attach your resume to the form yourself (Jobcraft never uploads files for you).</div>` : ""}
+    ${missing.length ? `<div class="note" style="margin-top:8px">Add your ${missing.map((k) => ({ notice_period: "notice period", expected_ctc: "expected CTC", phone: "phone" })[k]).join(", ")} in your <a class="inline-link" target="_blank" href="${BASE}/profile">Jobcraft profile</a> to fill more next time.</div>` : ""}
+    ${sum.open.length ? `<div style="margin-top:12px"><b style="font-size:13px">Questions to answer yourself</b><ul class="af-list">${[...new Set(sum.open)].slice(0, 6).map((q) => `<li>${esc(q)}</li>`).join("")}</ul>
+      <button class="btn btn-soft" id="keep" style="margin-top:8px">Save my answers to Jobcraft</button><div class="muted" style="margin-top:6px;font-size:12px">Type them on the form first. Saved answers fill in automatically next time.</div></div>` : ""}`;
+  const keep = document.getElementById("keep");
+  if (keep) keep.onclick = saveAnswers;
+}
+
+async function saveAnswers() {
+  const keep = document.getElementById("keep");
+  keep.disabled = true;
+  keep.textContent = "Saving...";
+  const res = await chrome.scripting.executeScript({ target: { tabId: current.tabId, allFrames: true }, func: jobcraftReadAnswers }).catch(() => []);
+  const answers = res.flatMap((r) => r.result || []);
+  let saved = 0;
+  if (answers.length) {
+    const r = await fetch(`${BASE}/api/profile/apply`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers }) }).then((x) => x.json()).catch(() => ({}));
+    saved = r.saved || 0;
+  }
+  keep.textContent = saved ? `Saved ${saved} answer${saved > 1 ? "s" : ""}` : "No typed answers found";
+  setTimeout(() => { keep.disabled = false; keep.textContent = "Save my answers to Jobcraft"; }, 3000);
+}

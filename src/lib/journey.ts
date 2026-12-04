@@ -1,5 +1,6 @@
 import type { Application } from "./types";
 import type { Analysis } from "./tasks";
+import { followUp, todayIST } from "./followups";
 
 export const questionList = (an: Analysis) => [...new Set([...(an.questions ?? []), ...(an.gaps ?? []).map((g) => g.question).filter((q): q is string => !!q)])];
 
@@ -20,6 +21,8 @@ export function journey(a: Application, practised: Set<string>) {
     { label: "Resume", done: !!a.tailored_resume, cta: "Tailor resume", href: at("resume") },
     { label: "Outreach", done: !!a.outreach, cta: "Write outreach", href: at("outreach") },
     { label: "Applied", done: sent, cta: "Mark as applied", href: at() },
+    // a week with no reply after applying: follow up (Outreach writes the note)
+    { label: "Follow-up", done: !followUp(a, todayIST()).due, cta: "Send a follow-up", href: at("outreach") },
     { label: "Interview", done: ["interviewing", "offer"].includes(a.status) || practised.has(a.id), cta: "Practise interview", href: at("practice") },
     { label: "Offer", done: a.status === "offer", cta: "Negotiate", href: "/negotiation" },
   ];

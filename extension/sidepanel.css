@@ -123,3 +123,9 @@ a.btn { text-decoration: none; }
 .btn-clay { box-shadow: 0 8px 18px -10px rgba(255,103,0,.7); }
 .strip.info .strip-ico { background: var(--clay); }
 .desc b { color: var(--ink); font-weight: 700; }
+
+/* Autofill + applied strip */
+.af-list { margin: 6px 0 0; padding-left: 18px; font-size: 12.8px; color: var(--muted); display: grid; gap: 3px; }
+.inline-link { color: var(--side); font-weight: 700; }
+#applied { margin-bottom: 0; }
+button.person { width: 100%; border: 0; text-align: left; cursor: pointer; font: inherit; }

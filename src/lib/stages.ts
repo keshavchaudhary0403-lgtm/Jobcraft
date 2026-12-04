@@ -4,7 +4,7 @@ import type { Application, Status } from "./types";
 export const PATH = ["saved", "applied", "interviewing", "offer"] as const;
 export const ENDINGS = ["rejected", "withdrawn"] as const;
 type Dated = Exclude<Status, "saved">;
-export type StageDates = Partial<Record<Dated, string>>;
+export type StageDates = Partial<Record<Dated, string>> & { followed_up?: string };
 
 export const today = () => {
   const d = new Date();
@@ -38,7 +38,7 @@ export function moveTo(a: Application & { stage_dates?: StageDates | null }, to:
     const i = PATH.indexOf(to as (typeof PATH)[number]);
     PATH.slice(i + 1).forEach((s) => s !== "saved" && delete d[s as Dated]);
     if (to !== "saved") d[to as Dated] = date;
-    else delete d.applied;
+    else { delete d.applied; delete d.followed_up; }
   } else {
     d[to as Dated] = date;
   }

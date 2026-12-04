@@ -22,6 +22,10 @@ export type Profile = {
   is_demo: boolean;
   voice_enabled: boolean;
   feature_limits: Partial<Record<string, number>> | null;
+  /** Autofill details beyond the profile basics (migration 013). */
+  apply_info?: ApplyInfo | null;
+  /** Answers to common application questions, reused by autofill (migration 013). */
+  saved_answers?: SavedAnswer[] | null;
   /** null = app default. */
   ai_model?: string | null;
 };
@@ -45,7 +49,10 @@ export type Application = {
   status: Status;
   applied_on: string | null;
   /** Date of each stage the user moved the job to (migration 012). */
-  stage_dates?: Partial<Record<Exclude<Status, "saved">, string>> | null;
+  stage_dates?: (Partial<Record<Exclude<Status, "saved">, string>> & { followed_up?: string }) | null;
+  /** Closed-listing check (migration 013). */
+  listing_checked_at?: string | null;
+  listing_closed_at?: string | null;
   notes: string | null;
   tailored_resume: string | null;
   location: string | null;
@@ -79,3 +86,14 @@ export type Message = {
   step: string | null;
   created_at: string;
 };
+
+export type ApplyInfo = {
+  notice_period?: string;
+  expected_ctc?: string;
+  portfolio_url?: string;
+  github_url?: string;
+  /** e.g. "Indian citizen - no sponsorship needed". Left blank = autofill never answers authorization questions. */
+  work_authorization?: string;
+  relocate?: string;
+};
+export type SavedAnswer = { q: string; a: string };

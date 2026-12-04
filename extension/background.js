@@ -24,3 +24,45 @@ chrome.action.onClicked.addListener((tab) => {
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && isJobcraft(info.url)) chrome.sidePanel.setOptions({ tabId, enabled: false }).catch(() => {});
 });
+
+/* ---------- Applied automatically ----------
+ * confirm.js saw an application's "submitted" message: mark the matching saved job as Applied in Jobcraft.
+ * The panel shows what happened (or asks which job it was, when several match).
+ */
+const API = "https://jobcraft-sooty.vercel.app";
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === "jobcraft-applied") markApplied(msg);
+});
+
+async function markApplied(msg) {
+  let data = {};
+  try {
+    const res = await fetch(`${API}/api/jobs/applied`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: msg.url, company: msg.company, role: msg.role }) });
+    data = res.ok ? await res.json() : { error: res.status === 401 ? "login" : "failed" };
+  } catch {
+    data = { error: "failed" };
+  }
+  await chrome.storage.session.set({ lastApplied: { at: Date.now(), url: msg.url, company: msg.company, role: msg.role, ...data } }).catch(() => {});
+  if (data.marked) {
+    chrome.action.setBadgeBackgroundColor({ color: "#1f9d61" });
+    chrome.action.setBadgeText({ text: "✓" });
+    setTimeout(refreshBadge, 8000);
+  }
+}
+
+/* ---------- Follow-ups due: a count on the Jobcraft icon ---------- */
+async function refreshBadge() {
+  let n = 0;
+  try {
+    const res = await fetch(`${API}/api/jobs/followups`, { credentials: "include" });
+    if (res.ok) n = (await res.json()).count || 0;
+  } catch {}
+  chrome.action.setBadgeBackgroundColor({ color: "#ff6700" });
+  chrome.action.setBadgeText({ text: n ? String(n) : "" });
+  chrome.action.setTitle({ title: n ? `Jobcraft - ${n} follow-up${n > 1 ? "s" : ""} due` : "Open Jobcraft" });
+}
+chrome.alarms.create("jobcraft-followups", { periodInMinutes: 180 });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "jobcraft-followups") refreshBadge(); });
+chrome.runtime.onStartup.addListener(refreshBadge);
+chrome.runtime.onInstalled.addListener(refreshBadge);

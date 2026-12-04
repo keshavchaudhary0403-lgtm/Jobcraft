@@ -4,6 +4,7 @@
  * Users never see these prompts.
  */
 import type { Application, Profile } from "./types";
+import { wrapJd } from "./untrusted";
 
 const CLEAN_RULE = "Field values must be clean text only - never add notes like \"(inferred)\", \"(likely)\" or explanations inside a value.";
 const TRUTH_RULE =
@@ -157,7 +158,7 @@ function candidateBlock(p: Profile) {
 function jobBlock(a: Application) {
   const confirmed = a.company && a.company !== "New job" ? `Company (confirmed by candidate): ${a.company}` : "";
   const role = a.role && a.role !== "Analysing..." ? `Role (confirmed by candidate): ${a.role}` : "";
-  return ["=== JOB DESCRIPTION ===", confirmed, role, a.job_url && `Listing: ${a.job_url}`, a.jd].filter(Boolean).join("\n");
+  return ["=== JOB DESCRIPTION ===", confirmed, role, a.job_url && `Listing: ${a.job_url}`, wrapJd(a.jd)].filter(Boolean).join("\n");
 }
 
 function answersBlock(a: Application) {
@@ -192,7 +193,7 @@ Use null when the resume doesn't say. ${TRUTH_RULE}`,
     case "detect_job":
       return {
         instructions: `From this job description, pull out the company name, the job title, the location and the company type (startup / MNC / agency / D2C / marketplace...). Use the exact wording from the text. If something is not stated, return null - do not guess. ${CLEAN_RULE}`,
-        input: extra?.jd ?? "",
+        input: wrapJd(extra?.jd),
       };
 
     case "analysis":
