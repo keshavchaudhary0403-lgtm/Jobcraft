@@ -1,0 +1,50 @@
+import type { Ats } from "./discover";
+
+/**
+ * Jobcraft's company catalog: companies whose job boards are public (official job APIs) and that have openings
+ * in India - each checked by hand (Dec 2026). The daily crawl reads all of them; Discover shows every user the
+ * jobs that fit their target role. Add a company here and the next crawl picks it up.
+ */
+export const CATALOG: { name: string; ats: Ats; slug: string; grp: "india" | "global" }[] = [
+  { name: "Paytm", ats: "lever", slug: "paytm", grp: "india" },
+  { name: "Swiggy", ats: "smartrecruiters", slug: "swiggy", grp: "india" },
+  { name: "Meesho", ats: "lever", slug: "meesho", grp: "india" },
+  { name: "Sarvam AI", ats: "ashby", slug: "sarvam", grp: "india" },
+  { name: "Freshworks", ats: "smartrecruiters", slug: "freshworks", grp: "india" },
+  { name: "InMobi", ats: "greenhouse", slug: "inmobi", grp: "india" },
+  { name: "Zenoti", ats: "greenhouse", slug: "zenoti", grp: "india" },
+  { name: "MindTickle", ats: "lever", slug: "mindtickle", grp: "india" },
+  { name: "Pocket FM", ats: "lever", slug: "pocketfm", grp: "india" },
+  { name: "SpotDraft", ats: "ashby", slug: "spotdraft", grp: "india" },
+  { name: "Glance", ats: "greenhouse", slug: "glance", grp: "india" },
+  { name: "CRED", ats: "lever", slug: "cred", grp: "india" },
+  { name: "Groww", ats: "greenhouse", slug: "groww", grp: "india" },
+  { name: "ixigo", ats: "smartrecruiters", slug: "ixigo", grp: "india" },
+  { name: "Atlan", ats: "ashby", slug: "atlan", grp: "india" },
+  { name: "Observe.AI", ats: "greenhouse", slug: "observeai", grp: "india" },
+  { name: "Druva", ats: "greenhouse", slug: "druva", grp: "india" },
+  { name: "Slice", ats: "greenhouse", slug: "slice", grp: "india" },
+  { name: "Razorpay", ats: "greenhouse", slug: "razorpaysoftwareprivatelimited", grp: "india" },
+  { name: "Unacademy", ats: "smartrecruiters", slug: "unacademy", grp: "india" },
+  { name: "Cars24", ats: "smartrecruiters", slug: "cars24", grp: "india" },
+  { name: "NoBroker", ats: "smartrecruiters", slug: "nobroker", grp: "india" },
+  { name: "Upstox", ats: "smartrecruiters", slug: "upstox", grp: "india" },
+  { name: "Whatfix", ats: "smartrecruiters", slug: "whatfix", grp: "india" },
+  { name: "Newton School", ats: "smartrecruiters", slug: "newtonschool", grp: "india" },
+  { name: "GitLab", ats: "greenhouse", slug: "gitlab", grp: "global" },
+  { name: "Coinbase", ats: "greenhouse", slug: "coinbase", grp: "global" },
+  { name: "Stripe", ats: "greenhouse", slug: "stripe", grp: "global" },
+  { name: "Databricks", ats: "greenhouse", slug: "databricks", grp: "global" },
+  { name: "Okta", ats: "greenhouse", slug: "okta", grp: "global" },
+  { name: "Twilio", ats: "greenhouse", slug: "twilio", grp: "global" },
+  { name: "MongoDB", ats: "greenhouse", slug: "mongodb", grp: "global" },
+  { name: "Airbnb", ats: "greenhouse", slug: "airbnb", grp: "global" },
+  { name: "Notion", ats: "ashby", slug: "notion", grp: "global" },
+  { name: "Bosch", ats: "smartrecruiters", slug: "BoschGroup", grp: "global" },
+  { name: "Avery Dennison", ats: "smartrecruiters", slug: "AveryDennison", grp: "global" },
+  { name: "Grab", ats: "smartrecruiters", slug: "Grab", grp: "global" },
+  { name: "Sodexo", ats: "smartrecruiters", slug: "Sodexo", grp: "global" },
+  { name: "Canva", ats: "smartrecruiters", slug: "Canva", grp: "global" },
+  { name: "Accor", ats: "smartrecruiters", slug: "Accor", grp: "global" },
+  { name: "WeWork", ats: "smartrecruiters", slug: "wework", grp: "global" },
+];

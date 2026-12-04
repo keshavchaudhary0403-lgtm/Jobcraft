@@ -1,13 +1,17 @@
 /**
- * Company watchlist: read the public job boards companies publish on Greenhouse, Lever and Ashby
- * (their official, public job APIs - no scraping, no login), and rank the jobs for this user without AI.
+ * Company job boards: read the public job listings companies publish through their hiring systems
+ * (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, Recruitee - the same public data their own
+ * careers pages load) or embed in their careers page for search engines (schema.org JobPosting).
+ * No logins, no bot-check workarounds; careers pages are read only where robots.txt allows.
+ * Jobs are ranked for each user without AI.
  */
 
-export type Ats = "greenhouse" | "lever" | "ashby";
+export type Ats = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "workable" | "recruitee" | "careers";
 export type BoardJob = { ext_id: string; role: string; location: string; url: string; posted_at: string | null; team: string };
 
-const UA = { "User-Agent": "Jobcraft company watchlist (+https://jobcraft-sooty.vercel.app)" };
+const UA = { "User-Agent": "JobcraftBot/1.0 (+https://jobcraft-sooty.vercel.app; job listings for job seekers)" };
 const get = (url: string) => fetch(url, { headers: UA, signal: AbortSignal.timeout(12000), cache: "no-store" });
+const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { ...UA, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000), cache: "no-store" });
 
 /** A careers link -> which board it is: boards.greenhouse.io/acme, jobs.lever.co/acme, jobs.ashbyhq.com/acme... */
 export function parseBoard(input: string): { ats: Ats; slug: string } | null {
@@ -21,8 +25,73 @@ export function parseBoard(input: string): { ats: Ats; slug: string } | null {
   }
   if (host === "jobs.lever.co" || host === "jobs.eu.lever.co") return first ? { ats: "lever", slug: first.toLowerCase() } : null;
   if (host === "jobs.ashbyhq.com") return first ? { ats: "ashby", slug: first.toLowerCase() } : null;
+  // acme.wd5.myworkdayjobs.com/en-US/External -> "acme|wd5|External"
+  if (/\.myworkdayjobs\.com$/.test(host)) {
+    const [tenant, wd] = host.split(".");
+    const site = u.pathname.split("/").filter(Boolean).find((p) => !/^[a-z]{2}-[A-Z]{2}$/.test(p));
+    return site ? { ats: "workday", slug: `${tenant}|${wd}|${site}` } : null;
+  }
+  if (host === "jobs.smartrecruiters.com" || host === "careers.smartrecruiters.com") return first ? { ats: "smartrecruiters", slug: first } : null;
+  if (host === "apply.workable.com") return first ? { ats: "workable", slug: first.toLowerCase() } : null;
+  if (/\.recruitee\.com$/.test(host)) return { ats: "recruitee", slug: host.split(".")[0] };
   return null;
 }
+
+/** "Posted 3 Days Ago" (Workday) -> a date. */
+function postedAgo(s?: string) {
+  if (!s) return null;
+  const n = /today/i.test(s) ? 0 : /yesterday/i.test(s) ? 1 : Number((s.match(/(\d+)\+?\s*day/i) || [])[1] ?? NaN);
+  return Number.isFinite(n) ? new Date(Date.now() - n * 864e5).toISOString() : null;
+}
+
+/** May a polite bot read this page? (robots.txt rules for "*" / our name; unreadable robots.txt = allowed) */
+async function allowedByRobots(url: string) {
+  try {
+    const u = new URL(url);
+    const r = await get(`${u.origin}/robots.txt`);
+    if (!r.ok) return true;
+    let applies = false;
+    const rules: string[] = [];
+    for (const line of (await r.text()).split(/\r?\n/)) {
+      const [k, ...rest] = line.split(":");
+      const v = rest.join(":").trim();
+      if (/^user-agent$/i.test(k.trim())) applies = v === "*" || /jobcraft/i.test(v);
+      else if (applies && /^disallow$/i.test(k.trim()) && v) rules.push(v);
+    }
+    return !rules.some((p) => u.pathname.startsWith(p.replace(/\*.*$/, "")));
+  } catch {
+    return true;
+  }
+}
+
+type LdJob = { title?: string; url?: string; datePosted?: string; identifier?: { value?: string } | string; jobLocation?: unknown; description?: string; hiringOrganization?: { name?: string } | string; jobLocationType?: string };
+/** schema.org JobPosting entries embedded in a careers page (also inside ItemList / @graph). */
+function ldJobs(html: string): LdJob[] {
+  const out: LdJob[] = [];
+  const visit = (x: unknown): void => {
+    if (!x || typeof x !== "object") return;
+    if (Array.isArray(x)) return x.forEach(visit);
+    const o = x as Record<string, unknown>;
+    if ([].concat((o["@type"] as never) ?? []).includes("JobPosting" as never)) out.push(o as LdJob);
+    if (o["@graph"]) visit(o["@graph"]);
+    if (o.itemListElement) visit((o.itemListElement as unknown[]).map((e) => (e as { item?: unknown }).item ?? e));
+  };
+  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { visit(JSON.parse(m[1].trim())); } catch {}
+  }
+  return out;
+}
+const ldPlace = (loc: unknown): string => {
+  const one = (l: unknown) => {
+    const a = (l as { address?: unknown })?.address;
+    if (typeof a === "string") return a;
+    const x = (a ?? {}) as Record<string, unknown>;
+    const s = (v: unknown) => (typeof v === "string" ? v : (v as { name?: string })?.name ?? "");
+    return [s(x.addressLocality), s(x.addressRegion) !== s(x.addressLocality) ? s(x.addressRegion) : "", !x.addressLocality ? s(x.addressCountry) : ""].filter(Boolean).join(", ");
+  };
+  return [].concat((loc as never) ?? []).map(one).filter(Boolean).join(" / ");
+};
+const idOf = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return `ld${(h >>> 0).toString(36)}`; };
 
 /** Board names to try for a typed company name: "Acme Labs" -> acmelabs, acme-labs, acme. */
 export function slugGuesses(name: string): string[] {
@@ -55,17 +124,80 @@ export async function fetchBoard(ats: Ats, slug: string): Promise<{ name: string
         jobs: d.map((j) => ({ ext_id: j.id, role: j.text, location: [j.categories?.allLocations?.join(" / ") || j.categories?.location, j.workplaceType === "remote" ? "Remote" : ""].filter(Boolean).join(" · "), url: j.hostedUrl, posted_at: j.createdAt ? new Date(j.createdAt).toISOString() : null, team: j.categories?.team ?? "" })),
       };
     }
-    const r = await get(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+    if (ats === "ashby") {
+      const r = await get(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+      if (!r.ok) return null;
+      const d = (await r.json()) as { jobs?: { id: string; title: string; jobUrl: string; location?: string; secondaryLocations?: { location?: string }[]; isRemote?: boolean; isListed?: boolean; publishedAt?: string; department?: string; team?: string }[] };
+      if (!d.jobs) return null;
+      return {
+        name: null,
+        jobs: d.jobs.filter((j) => j.isListed !== false).map((j) => ({
+          ext_id: j.id, role: j.title,
+          location: [[j.location, ...(j.secondaryLocations ?? []).map((x) => x.location)].filter(Boolean).join(" / "), j.isRemote ? "Remote" : ""].filter(Boolean).join(" · "),
+          url: j.jobUrl, posted_at: j.publishedAt ?? null, team: j.department || j.team || "",
+        })),
+      };
+    }
+    if (ats === "workday") {
+      // the public job search the company's own Workday careers site uses (20 per page, first 200 jobs)
+      const [tenant, wd, site] = slug.split("|");
+      const host = `https://${tenant}.${wd}.myworkdayjobs.com`;
+      const api = `${host}/wday/cxs/${tenant}/${site}/jobs`;
+      type P = { title: string; externalPath: string; locationsText?: string; postedOn?: string; bulletFields?: string[] };
+      const first = await post(api, { appliedFacets: {}, limit: 20, offset: 0, searchText: "" });
+      if (!first.ok) return null;
+      const d = (await first.json()) as { total?: number; jobPostings?: P[] };
+      const all: P[] = [...(d.jobPostings ?? [])];
+      const total = Math.min(d.total ?? 0, 200);
+      for (let off = 20; off < total; off += 20) {
+        const r = await post(api, { appliedFacets: {}, limit: 20, offset: off, searchText: "" }).catch(() => null);
+        if (!r?.ok) break;
+        all.push(...(((await r.json()) as { jobPostings?: P[] }).jobPostings ?? []));
+      }
+      return { name: null, jobs: all.map((j) => ({ ext_id: j.externalPath, role: j.title, location: j.locationsText ?? "", url: `${host}/${site}${j.externalPath}`, posted_at: postedAgo(j.postedOn), team: "" })) };
+    }
+    if (ats === "smartrecruiters") {
+      type P = { id: string; name: string; releasedDate?: string; location?: { city?: string; region?: string; country?: string; remote?: boolean }; department?: { label?: string }; company?: { name?: string } };
+      const all: P[] = [];
+      for (let off = 0; off < 500; off += 100) {
+        const r = await get(`https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100&offset=${off}`);
+        if (!r.ok) { if (!off) return null; break; }
+        const d = (await r.json()) as { totalFound?: number; content?: P[] };
+        all.push(...(d.content ?? []));
+        if ((d.content ?? []).length < 100) break;
+      }
+      return {
+        name: all[0]?.company?.name ?? null,
+        jobs: all.map((j) => ({ ext_id: j.id, role: j.name, location: [j.location?.city, j.location?.country?.toUpperCase() === "IN" ? "India" : j.location?.country, j.location?.remote ? "Remote" : ""].filter(Boolean).join(", "), url: `https://jobs.smartrecruiters.com/${slug}/${j.id}`, posted_at: j.releasedDate ?? null, team: j.department?.label ?? "" })),
+      };
+    }
+    if (ats === "workable") {
+      const r = await get(`https://apply.workable.com/api/v1/widget/accounts/${slug}`);
+      if (!r.ok) return null;
+      const d = (await r.json()) as { name?: string; jobs?: { title: string; shortcode: string; url?: string; city?: string; state?: string; country?: string; telecommuting?: boolean; published_on?: string; department?: string }[] };
+      if (!d.jobs) return null;
+      return { name: d.name ?? null, jobs: d.jobs.map((j) => ({ ext_id: j.shortcode, role: j.title, location: [j.city, j.country, j.telecommuting ? "Remote" : ""].filter(Boolean).join(", "), url: j.url || `https://apply.workable.com/${slug}/j/${j.shortcode}/`, posted_at: j.published_on ?? null, team: j.department ?? "" })) };
+    }
+    if (ats === "recruitee") {
+      const r = await get(`https://${slug}.recruitee.com/api/offers/`);
+      if (!r.ok) return null;
+      const d = (await r.json()) as { offers?: { id: number; title: string; location?: string; country?: string; careers_url: string; published_at?: string; department?: string; remote?: boolean }[] };
+      if (!d.offers) return null;
+      return { name: null, jobs: d.offers.map((j) => ({ ext_id: String(j.id), role: j.title, location: [j.location, j.remote ? "Remote" : ""].filter(Boolean).join(" · "), url: j.careers_url, posted_at: j.published_at ?? null, team: j.department ?? "" })) };
+    }
+    // careers: a company careers page that embeds its jobs for search engines (slug = the page's link)
+    if (!(await allowedByRobots(slug))) return null;
+    const r = await get(slug);
     if (!r.ok) return null;
-    const d = (await r.json()) as { jobs?: { id: string; title: string; jobUrl: string; location?: string; secondaryLocations?: { location?: string }[]; isRemote?: boolean; isListed?: boolean; publishedAt?: string; department?: string; team?: string }[] };
-    if (!d.jobs) return null;
+    const jobs = ldJobs(await r.text()).filter((j) => j.title);
+    const org = jobs[0]?.hiringOrganization;
     return {
-      name: null,
-      jobs: d.jobs.filter((j) => j.isListed !== false).map((j) => ({
-        ext_id: j.id, role: j.title,
-        location: [[j.location, ...(j.secondaryLocations ?? []).map((x) => x.location)].filter(Boolean).join(" / "), j.isRemote ? "Remote" : ""].filter(Boolean).join(" · "),
-        url: j.jobUrl, posted_at: j.publishedAt ?? null, team: j.department || j.team || "",
-      })),
+      name: (typeof org === "string" ? org : org?.name) ?? null,
+      jobs: jobs.map((j, i) => {
+        const url = j.url || `${slug}#job-${i}`;
+        const id = typeof j.identifier === "string" ? j.identifier : j.identifier?.value;
+        return { ext_id: id ? String(id) : idOf(url + j.title), role: j.title!, location: ldPlace(j.jobLocation) || (/TELECOMMUTE/i.test(j.jobLocationType ?? "") ? "Remote" : ""), url, posted_at: j.datePosted ?? null, team: "" };
+      }),
     };
   } catch {
     return null;
@@ -87,10 +219,47 @@ export async function fetchDescription(ats: Ats, slug: string, ext_id: string): 
       const j = (await r.json()) as { description?: string; lists?: { text: string; content: string }[]; additional?: string };
       return htmlToText([j.description ?? "", ...(j.lists ?? []).map((l) => `<h3>${l.text}</h3><ul>${l.content}</ul>`), j.additional ?? ""].join("\n"));
     }
-    const r = await get(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+    if (ats === "ashby") {
+      const r = await get(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+      if (!r.ok) return "";
+      const d = (await r.json()) as { jobs?: { id: string; descriptionHtml?: string }[] };
+      return htmlToText(d.jobs?.find((j) => j.id === ext_id)?.descriptionHtml ?? "");
+    }
+    if (ats === "workday") {
+      const [tenant, wd, site] = slug.split("|");
+      const r = await get(`https://${tenant}.${wd}.myworkdayjobs.com/wday/cxs/${tenant}/${site}${ext_id}`);
+      if (!r.ok) return "";
+      const j = (await r.json()) as { jobPostingInfo?: { jobDescription?: string } };
+      return htmlToText(j.jobPostingInfo?.jobDescription ?? "");
+    }
+    if (ats === "smartrecruiters") {
+      const r = await get(`https://api.smartrecruiters.com/v1/companies/${slug}/postings/${ext_id}`);
+      if (!r.ok) return "";
+      const j = (await r.json()) as { jobAd?: { sections?: Record<string, { title?: string; text?: string }> } };
+      return htmlToText(Object.values(j.jobAd?.sections ?? {}).map((x) => `${x.title ? `<h3>${x.title}</h3>` : ""}${x.text ?? ""}`).join("\n"));
+    }
+    if (ats === "workable") {
+      const r = await get(`https://apply.workable.com/api/v2/accounts/${slug}/jobs/${ext_id}`);
+      if (!r.ok) return "";
+      const j = (await r.json()) as { description?: string; requirements?: string; benefits?: string };
+      return htmlToText([j.description, j.requirements && `<h3>Requirements</h3>${j.requirements}`, j.benefits && `<h3>Benefits</h3>${j.benefits}`].filter(Boolean).join("\n"));
+    }
+    if (ats === "recruitee") {
+      const r = await get(`https://${slug}.recruitee.com/api/offers/`);
+      if (!r.ok) return "";
+      const d = (await r.json()) as { offers?: { id: number; description?: string; requirements?: string }[] };
+      const o = d.offers?.find((x) => String(x.id) === ext_id);
+      return htmlToText([o?.description, o?.requirements && `<h3>Requirements</h3>${o.requirements}`].filter(Boolean).join("\n"));
+    }
+    if (!(await allowedByRobots(slug))) return "";
+    const r = await get(slug);
     if (!r.ok) return "";
-    const d = (await r.json()) as { jobs?: { id: string; descriptionHtml?: string }[] };
-    return htmlToText(d.jobs?.find((j) => j.id === ext_id)?.descriptionHtml ?? "");
+    const j = ldJobs(await r.text()).find((x, i) => {
+      const url = x.url || `${slug}#job-${i}`;
+      const id = typeof x.identifier === "string" ? x.identifier : x.identifier?.value;
+      return (id ? String(id) : idOf(url + x.title)) === ext_id;
+    });
+    return htmlToText(decodeEntities(j?.description ?? ""));
   } catch {
     return "";
   }
@@ -142,15 +311,19 @@ export function scoreJob(job: { role: string; location: string; team?: string },
   const title = total ? want.filter((w) => have.has(w)).reduce((t, w) => t + weight(w), 0) / total : 0;
   const loc = job.location.toLowerCase();
   const city = (me.city ?? "").toLowerCase().split(/[,(]/)[0].trim();
-  const place = (city && loc.includes(city)) || /india|remote|anywhere|bengaluru|bangalore|gurgaon|gurugram|delhi|noida|mumbai|pune|hyderabad|chennai/.test(loc) ? 1 : 0;
+  const place = nearby(loc, city) ? 1 : 0;
   return Math.round(75 * title + 25 * place);
 }
 
 /** Jobs near the user (their city, India, remote) - the default view. */
+const INDIA = /india|bengaluru|bangalore|gurgaon|gurugram|delhi|noida|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad|jaipur|chandigarh|kochi|indore|coimbatore/;
+// a remote job tied to another country ("US-Remote", "Remote - USA", "Tokyo, Japan · Remote") isn't open to someone in India
+const ABROAD = /\b(us|usa|u\.s\.|united states|america|canada|uk|united kingdom|england|europe|emea|eu|germany|france|spain|ireland|netherlands|poland|portugal|italy|sweden|switzerland|japan|tokyo|singapore|australia|new zealand|brazil|mexico|latam|argentina|colombia|chile|philippines|indonesia|vietnam|malaysia|thailand|korea|china|hong kong|taiwan|israel|uae|dubai|saudi|africa|nigeria|kenya|egypt|turkey|new york|nyc|san francisco|sf|seattle|chicago|boston|austin|denver|atlanta|toronto|vancouver|london|berlin|paris|amsterdam|dublin|sydney|melbourne|california|texas|florida|washington|massachusetts|virginia|colorado|georgia|illinois|ontario|bay area|pst|est|cst)\b/;
 export const nearby = (location: string, city?: string | null) => {
   const loc = location.toLowerCase();
   const c = (city ?? "").toLowerCase().split(/[,(]/)[0].trim();
-  return (c && loc.includes(c)) || /india|remote|anywhere|bengaluru|bangalore|gurgaon|gurugram|delhi|noida|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad/.test(loc);
+  if ((c && loc.includes(c)) || INDIA.test(loc)) return true;
+  return /remote|anywhere|worldwide|global/.test(loc) && !ABROAD.test(loc);
 };
 
 /** Companies with a public job board and openings in India (checked Dec 2026) - one-click suggestions on Discover. */

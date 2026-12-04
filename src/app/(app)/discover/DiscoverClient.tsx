@@ -9,7 +9,7 @@ import { Spinner } from "@/components/client-ui";
 import { SUGGESTED, nearby } from "@/lib/discover";
 
 export type Followed = { id: string; name: string; ats: "greenhouse" | "lever" | "ashby"; slug: string; refreshed_at: string | null };
-export type Found = { id: string; watch_id: string; company: string; role: string; location: string | null; url: string; posted_at: string | null; first_seen: string; score: number; status: "new" | "dismissed" | "saved" };
+export type Found = { id: string; watch_id: string | null; kind: "follow" | "catalog"; company: string; role: string; location: string | null; url: string; posted_at: string | null; first_seen: string; score: number; status: "new" | "dismissed" | "saved" };
 
 const ago = (d: string | null) => {
   if (!d) return "";
@@ -23,7 +23,7 @@ const PAGE = 40;
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
  * ranked against your target role and city - free, no AI credit. Save the good ones to Jobcraft in one click.
  */
-export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; target: string | null; needsMigration: "013" | "014" | null }) {
+export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, catalog, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; catalog: { companies: number; updated: string | null; stale: boolean } | null; needsMigration: "013" | "014" | "015" | null }) {
   const router = useRouter();
   const [followed, setFollowed] = useState(initialFollowed);
   const [jobs, setJobs] = useState(initialJobs);
@@ -82,6 +82,18 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
     setFollowed(initialFollowed);
   }
 
+  // Jobcraft's catalog: if the daily crawl hasn't run today, read a batch of companies now.
+  const [catalogBusy, setCatalogBusy] = useState(!!catalog?.stale && !needsMigration);
+  useEffect(() => {
+    if (!catalogBusy) return;
+    fetch("/api/discover/catalog", { method: "POST" })
+      .then((r) => r.json())
+      .then((r: { crawled?: number }) => { if (r.crawled) router.refresh(); })
+      .catch(() => {})
+      .finally(() => setCatalogBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Re-read boards not read in the last 6 hours.
   useEffect(() => {
     if (!initialFollowed.length) return;
@@ -116,7 +128,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
 
   async function act(j: Found, action: "save" | "dismiss" | "restore") {
     setBusy(j.id);
-    const r = await fetch("/api/discover/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: j.id, action }) }).then((x) => x.json()).catch(() => ({ error: "Couldn't reach Jobcraft." }));
+    const r = await fetch("/api/discover/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: j.id, kind: j.kind, action }) }).then((x) => x.json()).catch(() => ({ error: "Couldn't reach Jobcraft." }));
     setBusy(null);
     if (r.error) return setMsg({ tone: "bad", text: r.error });
     if (action === "save") setSaved((s) => ({ ...s, [j.id]: r.appId }));
@@ -125,7 +137,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const j of jobs) if (j.status === "new" && (!near || nearby(j.location ?? "", city))) m.set(j.watch_id, (m.get(j.watch_id) ?? 0) + 1);
+    for (const j of jobs) if (j.watch_id && j.status === "new" && (!near || nearby(j.location ?? "", city))) m.set(j.watch_id, (m.get(j.watch_id) ?? 0) + 1);
     return m;
   }, [jobs, near, city]);
 
@@ -148,7 +160,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
         <p className="mt-2 text-[1rem] text-muted">Open jobs at companies you follow, ranked for you.</p>
       </header>
 
-      {needsMigration && <div className="rounded-2xl bg-mustard-soft px-4 py-3 text-[0.9rem] text-mustard-ink">Run <b>{needsMigration === "014" ? "supabase/014_discover_grants.sql" : "supabase/013_apply_tools.sql"}</b> in Supabase to turn on Discover.</div>}
+      {needsMigration && <div className="rounded-2xl bg-mustard-soft px-4 py-3 text-[0.9rem] text-mustard-ink">Run <b>{{ "013": "supabase/013_apply_tools.sql", "014": "supabase/014_discover_grants.sql", "015": "supabase/015_job_catalog.sql" }[needsMigration]}</b> in Supabase to finish setting up Discover.</div>}
 
       {/* Follow a company */}
       <section className="card fade-up p-5 sm:p-6">
@@ -199,7 +211,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
             {refreshing && <span className="flex items-center gap-1.5 text-[0.8rem] text-muted"><Spinner /> Checking for new jobs</span>}
           </div>
         ) : null}
-        {followed.length > 0 && more.length > 0 && (
+        {(followed.length > 0 || jobs.length > 0) && more.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <span className="mr-1 text-[0.8rem] font-semibold text-muted">More to follow</span>
             {more.slice(0, 8).map((c) => (
@@ -212,7 +224,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
       </section>
 
       {/* Before following anyone: suggested companies (public job boards with openings in India) */}
-      {!followed.length && !needsMigration && (
+      {!followed.length && !jobs.length && !needsMigration && (
         <section className="fade-up space-y-5">
           {([["india", "Indian companies hiring now"], ["global", "Global companies hiring in India"]] as const).map(([g, title]) => (
             <div key={g}>
@@ -233,8 +245,13 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
       )}
 
       {/* Jobs */}
-      {followed.length > 0 && (
+      {(followed.length > 0 || jobs.length > 0 || catalogBusy) && (
         <section className="fade-up">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[1.3rem] font-bold leading-none">Jobs for you</h2>
+            {catalogBusy && <span className="flex items-center gap-1.5 text-[0.8rem] text-muted"><Spinner size={12} /> Updating jobs</span>}
+            {!catalogBusy && catalog?.updated && <span className="text-[0.8rem] text-muted" suppressHydrationWarning>{catalog.companies} companies · updated {new Date(catalog.updated).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>}
+          </div>
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line bg-card px-4" style={{ minWidth: 220 }}>
               <Search size={16} className="text-muted" />
