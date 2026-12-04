@@ -5,6 +5,8 @@ import { FitBadge, STATUS_META, timeAgo } from "./ui";
 import { STATUSES, type Application, type Status } from "@/lib/types";
 import type { Analysis } from "@/lib/tasks";
 import { journey } from "@/lib/journey";
+import { jobSource } from "@/lib/job-source";
+import { SourceIcon } from "./SourceIcon";
 
 export const STATUS_BAR: Record<Status, string> = {
   saved: "bg-mustard",
@@ -102,6 +104,7 @@ const COL = {
   company: (wide: boolean) => `hidden min-w-0 shrink-0 sm:block ${wide ? "w-[180px] xl:w-auto xl:flex-[0.75] xl:shrink" : "w-[180px]"}`,
   role: (wide: boolean) => `min-w-0 flex-1 ${wide ? "xl:flex-[1.5]" : ""}`,
   fit: (headed: boolean) => `flex shrink-0 ${headed ? "w-[3.25rem] justify-center xl:ml-6 xl:mr-20" : "w-[7.5rem] justify-end"}`,
+  source: "hidden w-[120px] shrink-0 items-center gap-2 xl:flex",
   next: (headed: boolean) => `hidden min-w-[180px] xl:block ${headed ? "flex-[0.75]" : "flex-[1.1]"}`,
 };
 
@@ -113,6 +116,7 @@ export function JobRowHeader({ lead, trailing }: { lead?: React.ReactNode; trail
       {lead}
       <span className={`${COL.company(true)} ${label}`}>Company</span>
       <span className={`${COL.role(true)} ${label}`}>Role</span>
+      <span className={`${COL.source} ${label}`}>Source</span>
       <span className={`${COL.next(true)} ${label}`}>Next step</span>
       <span className={`${COL.fit(true)} ${label}`}>Match</span>
       {trailing}
@@ -159,6 +163,7 @@ export function JobRowContent({ a, practised, lead, showNext = true, showTime = 
           {showTime && <span className="hidden shrink-0 whitespace-nowrap md:inline" suppressHydrationWarning>{a.location && <span className="mr-1.5">·</span>}{timeAgo(a.updated_at)}</span>}
         </span>
       </span>
+      {headed && <SourceCell url={a.job_url} />}
       {action ? (
         <span className={`relative z-10 flex shrink-0 xl:min-w-[180px] ${headed ? "xl:flex-[0.75]" : "xl:flex-[1.1]"}`}>{action}</span>
       ) : (
@@ -168,5 +173,16 @@ export function JobRowContent({ a, practised, lead, showNext = true, showTime = 
       <span className={COL.fit(headed)}>{(fit != null || !headed) && <FitBadge value={fit} size="sm" className="whitespace-nowrap" />}</span>
       {trailing}
     </>
+  );
+}
+
+/** "Source" column: where the job was added from (LinkedIn, Naukri, Indeed, a careers page, or by hand). */
+function SourceCell({ url }: { url: string | null }) {
+  const src = jobSource(url);
+  return (
+    <span className={COL.source} title={src.host || undefined}>
+      <SourceIcon src={src} />
+      <span className="truncate text-[0.88rem] font-semibold text-ink">{src.name}</span>
+    </span>
   );
 }
