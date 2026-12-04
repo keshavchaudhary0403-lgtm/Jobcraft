@@ -44,6 +44,8 @@ export type Application = {
   hiring_contact: string | null;
   status: Status;
   applied_on: string | null;
+  /** Date of each stage the user moved the job to (migration 012). */
+  stage_dates?: Partial<Record<Exclude<Status, "saved">, string>> | null;
   notes: string | null;
   tailored_resume: string | null;
   location: string | null;

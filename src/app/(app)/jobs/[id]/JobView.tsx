@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   ChevronRight,
-  ChevronDown,
   ExternalLink,
   FileText,
   MapPin,
@@ -17,15 +16,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { STATUSES, type Application, type Message, type Session, type Status } from "@/lib/types";
+import type { Application, Message, Session } from "@/lib/types";
 import type { Analysis } from "@/lib/tasks";
-import { STATUS_META, FitRing } from "@/components/ui";
-import { Menu, Modal, useAsk, SidePanel } from "@/components/client-ui";
+import { FitRing } from "@/components/ui";
+import { Modal, useAsk, SidePanel } from "@/components/client-ui";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Overview, questionList } from "./Overview";
 import { ResumeTab } from "./ResumeTab";
 import { OutreachTab } from "./OutreachTab";
 import { PracticeTab } from "./PracticeTab";
+import { StageTracker } from "./StageTracker";
+import { stageDates } from "@/lib/stages";
 
 const TABS = [
   { key: "overview", label: "Match" },
@@ -67,7 +68,14 @@ export function JobView({
 
   async function update(patch: Partial<Application>) {
     patchLocal(patch);
-    await createClient().from("applications").update(patch).eq("id", app.id);
+    const db = createClient().from("applications");
+    const { error } = await db.update(patch).eq("id", app.id);
+    // before migration 012 there is no stage_dates column: keep the rest (status, applied date)
+    if (error && "stage_dates" in patch && /stage_dates/i.test(error.message)) {
+      const { stage_dates: _skip, ...rest } = patch;
+      void _skip;
+      await createClient().from("applications").update(rest).eq("id", app.id);
+    }
   }
 
   async function remove() {
@@ -89,7 +97,7 @@ export function JobView({
   ];
   const facts = [
     ["Added", fmtDate(app.created_at)],
-    ["Applied", fmtDate(app.applied_on)],
+    ["Applied", stageDates(app).applied ? fmtDate(stageDates(app).applied!) : app.status === "saved" ? "Not yet" : "-"],
     ["Company type", app.company_type ?? "-"],
     ["Level", a?.seniority ?? "-"],
   ];
@@ -110,14 +118,6 @@ export function JobView({
             {app.location && <span className="mt-1.5 inline-flex items-center gap-1.5 text-[0.92rem] text-muted"><MapPin size={14} className="shrink-0" />{app.location}</span>}
             {a ? <FitStat fit={fit} prev={null} className="mt-4 sm:hidden" /> : null}
             <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-              <Menu<Status>
-                bare
-                align="left"
-                value={app.status}
-                options={STATUSES.map((s) => ({ value: s, label: STATUS_META[s].label }))}
-                onChange={(status) => update({ status, ...(status === "applied" && !app.applied_on ? { applied_on: new Date().toISOString().slice(0, 10) } : {}) })}
-                render={(c) => <span className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[0.86rem] font-semibold ${STATUS_META[c.value].cls}`}><span className={`h-2 w-2 rounded-full ${STATUS_META[c.value].dot}`} />{c.label}<ChevronDown size={14} className="opacity-70" /></span>}
-              />
               {[
                 { label: "Job description", icon: FileText, on: () => setShowJd(true) },
                 { label: "Edit", icon: Pencil, on: () => setEditing(true) },
@@ -149,6 +149,8 @@ export function JobView({
           </div>
         </div>
       </section>
+
+      <StageTracker app={app} onChange={update} />
 
       {/* ── Chapters ── */}
       <nav className="grid grid-cols-2 gap-3 md:grid-cols-4 fade-up">
