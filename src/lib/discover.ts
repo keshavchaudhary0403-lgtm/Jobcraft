@@ -275,6 +275,8 @@ function decodeEntities(s: string) {
 
 /** Job description HTML -> plain text that keeps headings / bold (**) and list items (•), like the extension saves. */
 export function htmlToText(html: string): string {
+  // some boards send the HTML itself escaped ("&lt;p&gt;...") - unescape it first
+  if (!/<[a-z]/i.test(html) && /&lt;[a-z]/i.test(html)) html = decodeEntities(html);
   return decodeEntities(
     html
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")

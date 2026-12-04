@@ -47,4 +47,17 @@ export const CATALOG: { name: string; ats: Ats; slug: string; grp: "india" | "gl
   { name: "Canva", ats: "smartrecruiters", slug: "Canva", grp: "global" },
   { name: "Accor", ats: "smartrecruiters", slug: "Accor", grp: "global" },
   { name: "WeWork", ats: "smartrecruiters", slug: "wework", grp: "global" },
+  // added Dec 2026 (each checked: board is the right company, and has openings in India)
+  { name: "Sigmoid", ats: "greenhouse", slug: "sigmoid", grp: "india" },
+  { name: "Dozee", ats: "lever", slug: "dozee", grp: "india" },
+  { name: "Bureau", ats: "ashby", slug: "bureau", grp: "india" },
+  { name: "Fam", ats: "lever", slug: "fampay", grp: "india" },
+  { name: "Vegrow", ats: "smartrecruiters", slug: "vegrow", grp: "india" },
+  { name: "Headout", ats: "ashby", slug: "headout", grp: "india" },
+  { name: "Instahyre", ats: "smartrecruiters", slug: "instahyre", grp: "india" },
+  { name: "Sutherland", ats: "smartrecruiters", slug: "sutherland", grp: "global" },
+  { name: "Endava", ats: "smartrecruiters", slug: "endava", grp: "global" },
+  { name: "Agoda", ats: "greenhouse", slug: "agoda", grp: "global" },
+  { name: "Apollo.io", ats: "ashby", slug: "apollo", grp: "global" },
+  { name: "Thoughtworks", ats: "ashby", slug: "thoughtworks", grp: "global" },
 ];

@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { scoreJob } from "@/lib/discover";
+import { CATALOG } from "@/lib/catalog";
 import { DiscoverClient, type Found, type Followed } from "./DiscoverClient";
 
 export const metadata = { title: "Discover" };
@@ -45,7 +46,7 @@ export default async function DiscoverPage() {
       followed={(watches ?? []) as Followed[]}
       jobs={jobs}
       city={profile.city}
-      catalog={catalogError ? null : { companies: companies?.length ?? 0, updated: companies?.[0]?.crawled_at ?? null, stale: !companies?.length || (companies ?? []).some((c) => !c.crawled_at || c.crawled_at < daysAgo(1)) }}
+      catalog={catalogError ? null : { companies: companies?.length ?? 0, updated: companies?.[0]?.crawled_at ?? null, stale: (companies?.length ?? 0) < CATALOG.length || (companies ?? []).some((c) => !c.crawled_at || c.crawled_at < daysAgo(1)) }}
       needsMigration={error ? (error.code === "42501" ? "014" : MISSING.has(error.code) ? "013" : null) : catalogError && (MISSING.has(catalogError.code) || catalogError.code === "42501") ? "015" : null}
     />
   );
