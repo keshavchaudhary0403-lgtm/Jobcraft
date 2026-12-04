@@ -1,6 +1,7 @@
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/current-user";
 import { crawl } from "@/lib/crawl";
+import { cronAllowed } from "@/lib/cron-auth";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -10,8 +11,7 @@ export const dynamic = "force-dynamic";
  * Allowed for Vercel Cron (Authorization: Bearer CRON_SECRET) or a signed-in admin (to run it by hand).
  */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  let ok = !!secret && req.headers.get("authorization") === `Bearer ${secret}`;
+  let ok = cronAllowed(req);
   if (!ok) {
     const supabase = await createClient();
     const user = await currentUser(supabase);

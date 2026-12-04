@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { scoreJob } from "@/lib/discover";
 import { CATALOG } from "@/lib/catalog";
 import { DiscoverClient, type Found, type Followed } from "./DiscoverClient";
+import type { RoleSearchRow } from "./RoleSearch";
 
 export const metadata = { title: "Discover" };
 
@@ -30,6 +31,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     supabase.from("catalog_job_state").select("job_id, status"),
     supabase.from("catalog_companies").select("crawled_at").eq("active", true).order("crawled_at", { ascending: false, nullsFirst: false }),
   ]);
+  const { data: searches } = await supabase.from("role_searches").select("id, role, location, results, created_at").order("created_at", { ascending: false }).limit(10);
+  // roles to search: the target role, then the Career map's roles
+  const mapRoles = ((profile.career_map as { roles?: { title: string }[] } | null)?.roles ?? []).map((r) => r.title);
+  const roles = [...new Set([profile.target_role?.split(/\s(?:in|at|for)\s|[/(|]/i)[0].trim(), ...mapRoles].filter((r): r is string => !!r))].slice(0, 6);
 
   const seen = new Map((state ?? []).map((s) => [s.job_id as string, s.status as string]));
   const me = q?.trim() ? { target: q, title: null, city: profile.city } : { target: profile.target_role, title: profile.current_title, city: profile.city };
@@ -50,6 +55,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
       jobs={jobs}
       city={profile.city}
       initialQ={q ?? ""}
+      roleSearch={{ roles, recent: (searches ?? []) as RoleSearchRow[] }}
       catalog={catalogError ? null : { companies: companies?.length ?? 0, updated: companies?.[0]?.crawled_at ?? null, stale: (companies?.length ?? 0) < CATALOG.length || (companies ?? []).some((c) => !c.crawled_at || c.crawled_at < daysAgo(1)) }}
       needsMigration={error ? (error.code === "42501" ? "014" : MISSING.has(error.code) ? "013" : null) : catalogError && (MISSING.has(catalogError.code) || catalogError.code === "42501") ? "015" : null}
     />

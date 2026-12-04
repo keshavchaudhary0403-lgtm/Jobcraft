@@ -18,6 +18,8 @@ export async function POST(req: Request) {
 
   const { task, applicationId, extra } = (await req.json()) as Body;
   if (!(task in SCHEMAS) || task === ("parse_resume" as string)) return Response.json({ error: "Unknown task" }, { status: 400 });
+  // the company brief is researched on the web: /api/research/company
+  if (task === "company_brief") return Response.json({ error: "Use the Company button to research the company." }, { status: 400 });
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
   if (!profile) return Response.json({ error: "Profile missing" }, { status: 404 });

@@ -95,3 +95,18 @@ src/app/api/resume/extract     resume PDF → text
 src/components/ChatPanel.tsx   chat UI, step buttons, voice
 src/app/(app)/…                pages
 ```
+
+## Discover: daily crawl and the Mac catch-up
+- **Daily crawl** (Vercel Cron, 6:00 IST, `/api/cron/crawl`): reads every company in `src/lib/catalog.ts` -
+  public job feeds (Greenhouse, Lever, Ashby, SmartRecruiters) and careers pages (jobs picked out by a small AI
+  model, only when the page changed). Needs `CRON_SECRET` in Vercel.
+- **Mac catch-up** (LaunchAgent `com.jobcraft.catchup`, 11:45 IST, retries 13:45 / 15:45 / 18:45): careers pages
+  that build their job list in the browser are opened in headless Chrome on the Mac and sent to `/api/cron/ingest`.
+  Files live in `~/jobcraft-catchup/` (outside Desktop - macOS blocks background jobs there): `catchup.mjs`,
+  `run-catchup.sh`, and `secret` (the production `CRON_SECRET`, chmod 600). Log: `~/jobcraft-catchup.log`.
+  - Store the key: `read -s "S?CRON_SECRET: "; printf %s "$S" > ~/jobcraft-catchup/secret; chmod 600 ~/jobcraft-catchup/secret; unset S`
+  - Run now: `~/jobcraft-catchup/run-catchup.sh --force` · list pages only: `/opt/homebrew/bin/node ~/jobcraft-catchup/catchup.mjs --dry`
+  - Stop: `launchctl bootout gui/$(id -u)/com.jobcraft.catchup`
+  - After changing `scripts/catchup.mjs`, copy it to `~/jobcraft-catchup/` again.
+- Every reader follows robots.txt and identifies itself as `JobcraftBot`. LinkedIn, Naukri and Indeed are not
+  crawled; jobs from those come in through the extension.

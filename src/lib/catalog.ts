@@ -60,4 +60,21 @@ export const CATALOG: { name: string; ats: Ats; slug: string; grp: "india" | "gl
   { name: "Agoda", ats: "greenhouse", slug: "agoda", grp: "global" },
   { name: "Apollo.io", ats: "ashby", slug: "apollo", grp: "global" },
   { name: "Thoughtworks", ats: "ashby", slug: "thoughtworks", grp: "global" },
+  // careers pages without a job feed (co-living, coworking, PropTech and more): read daily, jobs picked out by AI.
+  // Pages that build their list in the browser are read by the Mac catch-up (scripts/catchup.mjs).
+  { name: "Stanza Living", ats: "careers", slug: "https://www.stanzaliving.com/careers", grp: "india" },
+  { name: "Zolo", ats: "careers", slug: "https://zolostays.com/careers", grp: "india" },
+  { name: "Colive", ats: "careers", slug: "https://www.colive.com/careers/", grp: "india" },
+  { name: "Your-Space", ats: "careers", slug: "https://www.your-space.in/careers/", grp: "india" },
+  { name: "Isthara", ats: "careers", slug: "https://www.isthara.com/careers", grp: "india" },
+  { name: "Truliv", ats: "careers", slug: "https://truliv.in/careers", grp: "india" },
+  { name: "Awfis", ats: "careers", slug: "https://awfis.keka.com/careers", grp: "india" },
+  { name: "Smartworks", ats: "careers", slug: "https://www.smartworksoffice.com/careers/", grp: "india" },
+  { name: "CoWrks", ats: "careers", slug: "https://www.cowrks.com/careers", grp: "india" },
+  { name: "BHIVE", ats: "careers", slug: "https://www.bhive.in/careers", grp: "india" },
+  { name: "Table Space", ats: "careers", slug: "https://tablespace.com/careers", grp: "india" },
+  { name: "Magicbricks", ats: "careers", slug: "https://www.magicbricks.com/careers/", grp: "india" },
+  { name: "Anarock", ats: "careers", slug: "https://www.anarock.com/company/careers", grp: "india" },
+  { name: "Urban Company", ats: "careers", slug: "https://careers.urbancompany.com/", grp: "india" },
+  { name: "Lenskart", ats: "careers", slug: "https://www.lenskart.com/careers-at-lenskart", grp: "india" },
 ];

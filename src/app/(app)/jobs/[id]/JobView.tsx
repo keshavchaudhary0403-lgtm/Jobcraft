@@ -201,7 +201,7 @@ export function JobView({
         </span>
       </button>
 
-      <Modal open={showBrief} onClose={() => setShowBrief(false)} title={`About ${app.company}`} width={720}>
+      <Modal open={showBrief} onClose={() => setShowBrief(false)} title={`About ${app.company}`} width={960}>
         <CompanyBriefPanel app={app} onUpdate={patchLocal} />
       </Modal>
 

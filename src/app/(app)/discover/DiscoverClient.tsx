@@ -7,6 +7,7 @@ import { ArrowRight, Check, ExternalLink, MapPin, Plus, Search, SearchX, X } fro
 import { CompanyWordmark } from "@/components/CompanyWordmark";
 import { Spinner } from "@/components/client-ui";
 import { SUGGESTED, nearby } from "@/lib/discover";
+import { RoleSearch, type RoleSearchRow } from "./RoleSearch";
 
 export type Followed = { id: string; name: string; ats: "greenhouse" | "lever" | "ashby"; slug: string; refreshed_at: string | null };
 export type Found = { id: string; watch_id: string | null; kind: "follow" | "catalog"; company: string; role: string; location: string | null; url: string; posted_at: string | null; first_seen: string; score: number; status: "new" | "dismissed" | "saved" };
@@ -23,7 +24,7 @@ const PAGE = 40;
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
  * ranked against your target role and city - free, no AI credit. Save the good ones to Jobcraft in one click.
  */
-export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, catalog, needsMigration, initialQ = "" }: { followed: Followed[]; jobs: Found[]; city: string | null; initialQ?: string; catalog: { companies: number; updated: string | null; stale: boolean } | null; needsMigration: "013" | "014" | "015" | null }) {
+export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, catalog, needsMigration, initialQ = "", roleSearch }: { followed: Followed[]; jobs: Found[]; city: string | null; initialQ?: string; roleSearch?: { roles: string[]; recent: RoleSearchRow[] }; catalog: { companies: number; updated: string | null; stale: boolean } | null; needsMigration: "013" | "014" | "015" | null }) {
   const router = useRouter();
   const [followed, setFollowed] = useState(initialFollowed);
   const [jobs, setJobs] = useState(initialJobs);
@@ -222,6 +223,8 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
           </div>
         )}
       </section>
+
+      {roleSearch && !needsMigration && <RoleSearch roles={roleSearch.roles} city={city} recent={roleSearch.recent} />}
 
       {/* Before following anyone: suggested companies (public job boards with openings in India) */}
       {!followed.length && !jobs.length && !needsMigration && (

@@ -94,8 +94,23 @@ export type LinkedInResult = { headlines: string[]; about: string; skills: strin
 export type CoverLetter = { subject: string; letter: string };
 export type Referral = { schools: string[]; past_companies: string[]; teams: string[]; ask_alumni: string; ask_ex_colleague: string; ask_team_member: string; follow_up: string };
 export type CompanyBrief = {
-  summary: string; what_they_do: string; business_model: string; stage: string; size: string;
-  known_for: string[]; recent: string[]; culture: string[]; watch_outs: string[]; questions_to_ask: string[]; pay_note: string; confidence: "high" | "medium" | "low";
+  one_liner: string;
+  snapshot: { founded: string | null; hq: string | null; founders: string[]; ceo: string | null; employees: string | null; presence: string | null; website: string | null };
+  business: { what_they_do: string; how_they_make_money: string; customers: string; scale: { label: string; value: string }[] };
+  funding: { status: string; total_raised: string | null; valuation: string | null; investors: string[]; rounds: { date: string; round: string; amount: string | null; lead: string | null }[] };
+  financials: { year: string; revenue: string | null; profit_loss: string | null; note: string | null }[];
+  news: { date: string; headline: string; kind: "funding" | "growth" | "product" | "leadership" | "layoffs" | "legal" | "other"; url: string | null }[];
+  ratings: { source: string; score: string; note: string | null }[];
+  leadership: { name: string; title: string }[];
+  competitors: string[];
+  verdict: { stability: "strong" | "steady" | "watch"; growth: "fast" | "steady" | "slow"; culture: "positive" | "mixed" | "negative" | "unknown"; summary: string };
+  culture: { signal: string; tone: "positive" | "neutral" | "negative" }[];
+  risks: { text: string; severity: "high" | "medium" | "low" }[];
+  why_this_role: string;
+  talking_points: string[];
+  questions_to_ask: string[];
+  pay_note: string;
+  confidence: "high" | "medium" | "low";
 };
 export type CareerMap = {
   summary: string;
@@ -147,8 +162,27 @@ export const SCHEMAS = {
   cover_letter: obj({ subject: str, letter: str }),
   referral: obj({ schools: arr(str), past_companies: arr(str), teams: arr(str), ask_alumni: str, ask_ex_colleague: str, ask_team_member: str, follow_up: str }),
   company_brief: obj({
-    summary: str, what_they_do: str, business_model: str, stage: str, size: str,
-    known_for: arr(str), recent: arr(str), culture: arr(str), watch_outs: arr(str), questions_to_ask: arr(str), pay_note: str,
+    one_liner: str,
+    snapshot: obj({ founded: nstr, hq: nstr, founders: arr(str), ceo: nstr, employees: nstr, presence: nstr, website: nstr }),
+    business: obj({ what_they_do: str, how_they_make_money: str, customers: str, scale: arr(obj({ label: str, value: str })) }),
+    funding: obj({ status: str, total_raised: nstr, valuation: nstr, investors: arr(str), rounds: arr(obj({ date: str, round: str, amount: nstr, lead: nstr })) }),
+    financials: arr(obj({ year: str, revenue: nstr, profit_loss: nstr, note: nstr })),
+    news: arr(obj({ date: str, headline: str, kind: { type: "string", enum: ["funding", "growth", "product", "leadership", "layoffs", "legal", "other"] }, url: nstr })),
+    ratings: arr(obj({ source: str, score: str, note: nstr })),
+    leadership: arr(obj({ name: str, title: str })),
+    competitors: arr(str),
+    verdict: obj({
+      stability: { type: "string", enum: ["strong", "steady", "watch"] },
+      growth: { type: "string", enum: ["fast", "steady", "slow"] },
+      culture: { type: "string", enum: ["positive", "mixed", "negative", "unknown"] },
+      summary: str,
+    }),
+    culture: arr(obj({ signal: str, tone: { type: "string", enum: ["positive", "neutral", "negative"] } })),
+    risks: arr(obj({ text: str, severity: { type: "string", enum: ["high", "medium", "low"] } })),
+    why_this_role: str,
+    talking_points: arr(str),
+    questions_to_ask: arr(str),
+    pay_note: str,
     confidence: { type: "string", enum: ["high", "medium", "low"] },
   }),
   career_map: obj({
@@ -352,21 +386,24 @@ Never beg, never over-flatter. ${TRUTH_RULE}`,
       };
 
     case "company_brief":
+      // shapes the web research (in extra.research) into the brief; see /api/research/company
       return {
-        instructions: `Brief the candidate on ${app!.company} before they apply for the ${app!.role} role. Use what you know about the company (and the job description). Be factual and say less rather than guess.
-summary: 2 sentences - what the company is and why this role exists there.
-what_they_do / business_model: plain English.
-stage: funding stage or listing status, and main investors or parent if known. "Not sure" if unknown.
-size: approximate employees and where they operate (India cities / countries).
-known_for: 2-4 things the company is known for.
-recent: up to 4 notable developments you know of (launches, funding, expansion, leadership change, layoffs), each with the approximate month/year. If you are not sure something is current, say "as of <year>". Empty if you know nothing reliable.
-culture: 2-4 signals about how it is to work there (pace, structure, what kind of people do well) - only from known patterns, clearly general.
-watch_outs: 1-3 honest things to check before joining (e.g. past layoffs, profitability, high attrition in such roles). Empty if none known.
-questions_to_ask: 3 sharp questions the candidate should ask in interviews, specific to this company and role.
-pay_note: one line on how this kind of company usually pays for this role in India (fixed vs variable, ESOPs), no invented exact numbers.
-confidence: how well you know this company - "high" (well known), "medium", or "low" (little known: keep the brief short and say so in summary).
-${CLEAN_RULE} Simple, clear English. Never use em dashes.`,
-        input: [jobBlock(app!), app!.location && `Location: ${app!.location}`].filter(Boolean).join("\n\n"),
+        instructions: `Turn the research notes below into a company brief for a candidate applying for the ${app!.role} role at ${app!.company}.
+Use ONLY facts in the research notes or the job description. If something is not in them, use null (or an empty list) - never guess numbers, dates or names.
+- Money in Indian style where the source is Indian (e.g. "₹480 Cr", "$120M"). Dates as "Mon YYYY" (or "YYYY").
+- funding.status: e.g. "Private, venture-backed (Series E)", "Listed on NSE/BSE (Sep 2025)", "Bootstrapped", "Subsidiary of X".
+- funding.rounds: newest first, max 8. financials: latest 3 financial years, newest first (revenue and profit/loss as stated, e.g. "Loss ₹120 Cr").
+- news: the 6 most important items of the last 18 months, newest first, each with its source url if the notes give one.
+- ratings: employee ratings found (AmbitionBox, Glassdoor) with the score as "3.9/5".
+- verdict: stability (strong = profitable/listed/well funded; watch = layoffs, losses rising, funding gap), growth, culture - with a 1-2 line summary.
+- culture: 3-5 short signals, each tagged positive/neutral/negative. risks: 1-4 honest watch-outs with severity.
+- why_this_role: 1-2 lines on why they are hiring for this role now (from the JD and the company's situation).
+- talking_points: 3 specific facts the candidate can mention in an interview to show they know the company.
+- questions_to_ask: 3 sharp questions for this company and role.
+- pay_note: one line on how such companies usually pay this role in India (fixed / variable / ESOPs). No invented numbers.
+- confidence: how complete the research was.
+Short phrases, not paragraphs. ${CLEAN_RULE} Never use em dashes.`,
+        input: [jobBlock(app!), "=== WEB RESEARCH NOTES ===", extra?.research ?? "(no research)"].join("\n\n"),
       };
 
     case "career_map":

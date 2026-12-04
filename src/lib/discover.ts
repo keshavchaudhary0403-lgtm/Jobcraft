@@ -44,21 +44,42 @@ function postedAgo(s?: string) {
   return Number.isFinite(n) ? new Date(Date.now() - n * 864e5).toISOString() : null;
 }
 
-/** May a polite bot read this page? (robots.txt rules for "*" / our name; unreadable robots.txt = allowed) */
-async function allowedByRobots(url: string) {
+/**
+ * May a polite bot read this page? Standard robots.txt rules: the group for "jobcraftbot" if there is one,
+ * else "*"; "*" and "$" in patterns; the longest matching rule wins (Allow wins a tie). No robots.txt = allowed.
+ */
+export async function allowedByRobots(url: string) {
   try {
     const u = new URL(url);
     const r = await get(`${u.origin}/robots.txt`);
     if (!r.ok) return true;
-    let applies = false;
-    const rules: string[] = [];
-    for (const line of (await r.text()).split(/\r?\n/)) {
-      const [k, ...rest] = line.split(":");
-      const v = rest.join(":").trim();
-      if (/^user-agent$/i.test(k.trim())) applies = v === "*" || /jobcraft/i.test(v);
-      else if (applies && /^disallow$/i.test(k.trim()) && v) rules.push(v);
+    const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
+    let cur: (typeof groups)[number] | null = null;
+    let lastWasAgent = false;
+    for (const raw of (await r.text()).split(/\r?\n/)) {
+      const line = raw.replace(/#.*$/, "").trim();
+      const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+      if (!m) continue;
+      const key = m[1].toLowerCase(), val = m[2].trim();
+      if (key === "user-agent") {
+        if (!cur || !lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); }
+        cur.agents.push(val.toLowerCase());
+        lastWasAgent = true;
+      } else if ((key === "allow" || key === "disallow") && cur) {
+        lastWasAgent = false;
+        if (val) cur.rules.push({ allow: key === "allow", path: val });
+      } else lastWasAgent = false;
     }
-    return !rules.some((p) => u.pathname.startsWith(p.replace(/\*.*$/, "")));
+    const mine = groups.filter((g) => g.agents.some((a) => a !== "*" && "jobcraftbot".includes(a)));
+    const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes("*"))).flatMap((g) => g.rules);
+    const target = u.pathname + u.search;
+    let best: { allow: boolean; len: number } | null = null;
+    for (const rule of rules) {
+      const re = new RegExp("^" + rule.path.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
+      if (!re.test(target)) continue;
+      if (!best || rule.path.length > best.len || (rule.path.length === best.len && rule.allow)) best = { allow: rule.allow, len: rule.path.length };
+    }
+    return best ? best.allow : true;
   } catch {
     return true;
   }
