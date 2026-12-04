@@ -309,3 +309,9 @@ aside.bg-side .avatar-warm, header .avatar-warm, .rail-bg .avatar-warm, .dark-ca
 /* Home, Profile and Admin banners share one height so they read as one system */
 .hero-band { min-height: 10.25rem; }
 @media (max-width: 639px) { .hero-band { min-height: 0; } }
+
+/* Job flow chart (Home): ribbons brighten on hover; labels keep a card-coloured halo over the ribbons. */
+.sankey-link { transition: opacity .15s, filter .15s; cursor: default; }
+.sankey:hover .sankey-link { opacity: .45; }
+.sankey .sankey-link:hover { opacity: 1; filter: saturate(1.6) brightness(.92); }
+.sankey-label { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; font-family: var(--font-display, inherit); }
