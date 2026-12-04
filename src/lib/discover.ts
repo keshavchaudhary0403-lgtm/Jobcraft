@@ -295,26 +295,33 @@ export function htmlToText(html: string): string {
     .slice(0, 30000);
 }
 
-const STOP = new Set(["and", "of", "the", "for", "a", "an", "in", "to", "with", "at", "i", "ii", "iii", "iv", "sr", "jr", "senior", "junior", "lead", "head", "principal", "staff"]);
+const STOP = new Set(["and", "of", "the", "for", "a", "an", "in", "to", "with", "at", "i", "ii", "iii", "iv", "sr", "jr", "senior", "junior", "principal", "staff"]);
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w));
 const stem = (w: string) => w.slice(0, 5);
-const LEVEL = new Set(["manag", "execu", "assoc", "direc", "vp", "offic", "speci", "analy", "consu", "coord", "inter", "repre"]);
+const LEVEL = new Set(["manag", "execu", "assoc", "direc", "vp", "offic", "speci", "analy", "consu", "coord", "inter", "repre", "head", "lead"]);
 
 /**
- * Free match score (0-100, no AI): how much of the user's target role is in the job title (75)
- * plus whether the job is somewhere they can work - their city, India or remote (25).
+ * Free match score (0-100, no AI): how much of the user's target role is in the job's title - its field
+ * words ("operations", "regional") count fully, level words ("head", "manager") a little. A job the user
+ * can't work at (not their city, India or open remote) loses 40%.
  */
 export function scoreJob(job: { role: string; location: string; team?: string }, me: { target?: string | null; title?: string | null; city?: string | null }) {
-  const want = [...new Set([...words(me.target ?? ""), ...words(me.title ?? "")].map(stem))];
   const have = new Set([...words(job.role), ...words(job.team ?? "")].map(stem));
   // level words ("manager", "executive"...) say less about the job than its field ("operations", "finance")
   const weight = (w: string) => (LEVEL.has(w) ? 0.35 : 1);
-  const total = want.reduce((t, w) => t + weight(w), 0);
-  const title = total ? want.filter((w) => have.has(w)).reduce((t, w) => t + weight(w), 0) / total : 0;
+  // only the role part: "Regional Operations Head in co-living / PropTech" -> "Regional Operations Head"
+  const role = (t?: string | null) => (t ?? "").split(/\s(?:in|at|for|with)\s|[/(|,]/i)[0];
+  const frac = (t?: string | null) => {
+    const want = [...new Set(words(role(t)).map(stem))];
+    const total = want.reduce((n, w) => n + weight(w), 0);
+    return total ? want.filter((w) => have.has(w)).reduce((n, w) => n + weight(w), 0) / total : 0;
+  };
+  // the better of: the role they want, the role they have
+  const title = Math.max(frac(me.target), frac(me.title));
   const loc = job.location.toLowerCase();
   const city = (me.city ?? "").toLowerCase().split(/[,(]/)[0].trim();
   const place = nearby(loc, city) ? 1 : 0;
-  return Math.round(75 * title + 25 * place);
+  return Math.round(100 * title * (place ? 1 : 0.6));
 }
 
 /** Jobs near the user (their city, India, remote) - the default view. */
@@ -325,7 +332,9 @@ export const nearby = (location: string, city?: string | null) => {
   const loc = location.toLowerCase();
   const c = (city ?? "").toLowerCase().split(/[,(]/)[0].trim();
   if ((c && loc.includes(c)) || INDIA.test(loc)) return true;
-  return /remote|anywhere|worldwide|global/.test(loc) && !ABROAD.test(loc);
+  // remote counts only when no other place is named ("Remote", "Anywhere") - "Rome · Remote" is a job in Italy
+  if (!/remote|anywhere|worldwide|global/.test(loc) || ABROAD.test(loc)) return false;
+  return !loc.replace(/remote|anywhere|worldwide|global|hybrid|work from home|wfh|first|only|[^a-z]/g, "").trim();
 };
 
 /** Companies with a public job board and openings in India (checked Dec 2026) - one-click suggestions on Discover. */

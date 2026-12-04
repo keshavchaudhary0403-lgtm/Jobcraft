@@ -39,7 +39,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     .filter((j) => !words.length || j.score >= 30)
     .sort((a, b) => b.score - a.score)
     .slice(0, 300);
-  const mine: Found[] = (followedJobs ?? []).map((j) => ({ ...j, kind: "follow" as const }));
+  // followed companies' jobs are re-scored here too, so every job is ranked the same way
+  const mine: Found[] = (followedJobs ?? []).map((j) => ({ ...j, kind: "follow" as const, score: scoreJob({ role: j.role, location: j.location ?? "" }, me) }));
   const urls = new Set(mine.map((j) => j.url));
   const jobs = [...mine, ...fromCatalog.filter((j) => !urls.has(j.url))];
 

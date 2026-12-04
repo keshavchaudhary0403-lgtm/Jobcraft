@@ -38,8 +38,9 @@ function ReferralCard({ app, onUpdate }: { app: Application; onUpdate: (p: Parti
 
   const searches = [
     { icon: Users, label: `Your connections at ${company}`, href: people(company, true), note: "1st and 2nd degree" },
-    ...(r?.schools ?? []).map((s) => ({ icon: GraduationCap, label: `${s} alumni at ${company}`, href: people(`${s} ${company}`), note: "Same college" })),
-    ...(r?.past_companies ?? []).map((c) => ({ icon: Briefcase, label: `Ex-${c} at ${company}`, href: people(`${c} ${company}`), note: "Worked where you did" })),
+    // LinkedIn finds more with the bare name: "Ideal Institute of Technology, Ghaziabad" -> "Ideal Institute of Technology"
+    ...(r?.schools ?? []).map((s) => ({ icon: GraduationCap, label: `${s.split(",")[0].trim()} alumni at ${company}`, href: people(`${s.split(",")[0].trim()} ${company}`), note: "Same college" })),
+    ...(r?.past_companies ?? []).map((c) => ({ icon: Briefcase, label: `Ex-${c.split(",")[0].trim()} at ${company}`, href: people(`${c.split(",")[0].trim()} ${company}`), note: "Worked where you did" })),
     ...(r?.teams ?? []).map((t) => ({ icon: Handshake, label: `${t} team at ${company}`, href: people(`${t} ${company}`), note: "Could refer you" })),
   ];
   const msgs = r

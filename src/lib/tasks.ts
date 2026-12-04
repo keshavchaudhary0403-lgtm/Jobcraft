@@ -339,11 +339,11 @@ Open with "Dear Hiring Team," unless a hiring contact is named. Sign off with th
     case "referral":
       return {
         instructions: `Help the candidate get a referral at ${app!.company} for the ${app!.role} role.
-schools: the colleges / universities in the resume (short names people use on LinkedIn, e.g. "IIM Lucknow"), max 3. Empty if none.
+schools: the colleges / universities in the resume as named on LinkedIn, without the city (e.g. "IIM Lucknow", "Ideal Institute of Technology"), max 3. Empty if none.
 past_companies: the candidate's past and current employers from the resume, most recent first, max 4.
 teams: 2 or 3 team or function names at ${app!.company} where people who could refer them work (e.g. "Operations", "Supply").
 Then short LinkedIn messages (each under 90 words, first person, warm and specific, easy to say yes to):
-ask_alumni: to someone from the same college who works at ${app!.company} - mention the shared college, the exact role, one line of the strongest proof, and ask if they would be open to referring or a 10-minute chat. Use [Name] and [College] placeholders.
+ask_alumni: to someone from the same college who works at ${app!.company} - mention the shared college, the exact role, one line of the strongest proof, and ask if they would be open to referring or a 10-minute chat. Use [Name] for their name. Write the college's short name if the resume has exactly one college, otherwise use [College].
 ask_ex_colleague: to a former colleague now at ${app!.company} - reconnect naturally, then the ask. Use [Name] and [Company we worked at].
 ask_team_member: to someone in the relevant team they have never met - lead with genuine interest in their work, a one-line proof, a light ask (advice or referral). Use [Name].
 follow_up: a polite nudge 5 days later if there is no reply, under 50 words.

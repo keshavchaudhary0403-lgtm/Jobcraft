@@ -16,7 +16,7 @@ const ago = (d: string | null) => {
   const n = Math.floor((Date.now() - Date.parse(d)) / 864e5);
   return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 30 ? `${n}d ago` : `${Math.floor(n / 30)}mo ago`;
 };
-const match = (s: number) => (s >= 60 ? { label: "Strong match", cls: "bg-good-soft text-good" } : s >= 35 ? { label: "Possible", cls: "bg-ocean-soft text-ocean" } : { label: "Low match", cls: "bg-line-2 text-muted" });
+const match = (s: number) => (s >= 70 ? { label: "Strong match", cls: "bg-good-soft text-good" } : s >= 40 ? { label: "Possible", cls: "bg-ocean-soft text-ocean" } : { label: "Low match", cls: "bg-line-2 text-muted" });
 const PAGE = 40;
 
 /**
@@ -30,7 +30,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [q, setQ] = useState(initialQ);
+  const [q, setQ] = useState("");
   const [near, setNear] = useState(true);
   const [sort, setSort] = useState<"match" | "new">("match");
   const [only, setOnly] = useState<string | null>(null);
@@ -248,7 +248,14 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
       {(followed.length > 0 || jobs.length > 0 || catalogBusy) && (
         <section className="fade-up">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-[1.3rem] font-bold leading-none">Jobs for you</h2>
+            <h2 className="flex flex-wrap items-center gap-2 text-[1.3rem] font-bold leading-none">
+              Jobs for you
+              {initialQ && (
+                <Link href="/discover" className="flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[0.8rem] font-semibold text-brand hover:bg-brand-soft/70" data-tip="Ranked for this role (from your Career map). Click to rank for your target role again.">
+                  Ranked for: {initialQ} <X size={13} />
+                </Link>
+              )}
+            </h2>
             {catalogBusy && <span className="flex items-center gap-1.5 text-[0.8rem] text-muted"><Spinner size={12} /> Updating jobs</span>}
             {!catalogBusy && catalog?.updated && <span className="text-[0.8rem] text-muted" suppressHydrationWarning>{catalog.companies} companies · updated {new Date(catalog.updated).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>}
           </div>
@@ -280,7 +287,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
                       {j.posted_at && <span className="shrink-0" suppressHydrationWarning>· {ago(j.posted_at)}</span>}
                     </span>
                   </span>
-                  <span className={`chip shrink-0 ${m.cls}`} data-tip={`Match ${j.score}/100: your target role in the title, and the location`}>{m.label}</span>
+                  <span className={`chip shrink-0 ${m.cls}`} data-tip={`Match ${j.score}/100: how much of the role you want is in this job title (and whether you can work there)`}>{m.label}</span>
                   <span className="flex shrink-0 items-center gap-2">
                     {appId ? (
                       <Link href={`/jobs/${appId}`} className="btn btn-ghost btn-sm text-good"><Check size={14} /> Saved · Open <ArrowRight size={13} /></Link>
