@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ExternalLink, MapPin, Plus, Search, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, MapPin, Plus, Search, SearchX, X } from "lucide-react";
 import { CompanyWordmark } from "@/components/CompanyWordmark";
 import { Spinner } from "@/components/client-ui";
 import { SUGGESTED, nearby } from "@/lib/discover";
@@ -23,7 +23,7 @@ const PAGE = 40;
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
  * ranked against your target role and city - free, no AI credit. Save the good ones to Jobcraft in one click.
  */
-export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, target, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; target: string | null; needsMigration: "013" | "014" | null }) {
+export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; target: string | null; needsMigration: "013" | "014" | null }) {
   const router = useRouter();
   const [followed, setFollowed] = useState(initialFollowed);
   const [jobs, setJobs] = useState(initialJobs);
@@ -39,6 +39,40 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState(initialFollowed.length > 0);
+
+  // Typeahead: suggested companies that match (instant) + public job boards found under the typed name.
+  type Board = { ats: string; slug: string; name: string; jobs: number; india: number };
+  const [open, setOpen] = useState(false);
+  const [boards, setBoards] = useState<{ q: string; list: Board[] } | null>(null);
+  const cache = useRef(new Map<string, Board[]>());
+  const query = input.trim();
+  const isLink = /^https?:\/\/|\.(io|co|com)\//i.test(query);
+  useEffect(() => {
+    if (query.length < 2 || isLink) return;
+    const hit = cache.current.get(query.toLowerCase());
+    const t = setTimeout(async () => {
+      const list = hit ?? (await fetch(`/api/discover/search?q=${encodeURIComponent(query)}`).then((r) => r.json()).then((r) => r.boards ?? []).catch(() => []));
+      cache.current.set(query.toLowerCase(), list);
+      setBoards({ q: query, list });
+    }, hit ? 0 : 450);
+    return () => clearTimeout(t);
+  }, [query, isLink]);
+  const sugMatches = query.length >= 1 ? SUGGESTED.filter((c) => c.name.toLowerCase().includes(query.toLowerCase())) : [];
+  const searching = query.length >= 2 && !isLink && boards?.q !== query;
+  const found = boards?.q === query ? boards.list.filter((b) => !sugMatches.some((c) => c.slug === b.slug && c.ats === b.ats)) : [];
+  const BOARD_URL: Record<string, string> = { greenhouse: "https://boards.greenhouse.io/", lever: "https://jobs.lever.co/", ashby: "https://jobs.ashbyhq.com/" };
+  async function followBoard(b: Board) {
+    setOpen(false);
+    setBusy(`b:${b.ats}:${b.slug}`);
+    setMsg(null);
+    const r = await fetch("/api/discover/companies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input: BOARD_URL[b.ats] + b.slug }) }).then((x) => x.json()).catch(() => ({ error: "Couldn't reach Jobcraft." }));
+    setBusy(null);
+    if (r.error) return setMsg({ tone: "bad", text: r.error });
+    setInput("");
+    setMsg({ tone: "good", text: `Following ${r.watch.name} - ${r.jobs} open job${r.jobs === 1 ? "" : "s"}.` });
+    router.refresh();
+  }
+  const isFollowed = (ats: string, slug: string) => followed.some((f) => f.ats === ats && f.slug === slug);
 
   // New data from the server (after following a company or a refresh) replaces the local copy.
   const [prev, setPrev] = useState({ initialJobs, initialFollowed });
@@ -111,15 +145,45 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
     <div className="space-y-5">
       <header className="pt-2 fade-up">
         <h1 className="text-[2.6rem] font-bold leading-none">Discover<span className="text-clay">.</span></h1>
-        <p className="mt-2 text-[1rem] text-muted">New jobs from companies you follow, ranked for {target ? <b className="text-ink">{target}</b> : "you"} - free, no AI credit used.</p>
+        <p className="mt-2 text-[1rem] text-muted">Open jobs at companies you follow, ranked for you.</p>
       </header>
 
       {needsMigration && <div className="rounded-2xl bg-mustard-soft px-4 py-3 text-[0.9rem] text-mustard-ink">Run <b>{needsMigration === "014" ? "supabase/014_discover_grants.sql" : "supabase/013_apply_tools.sql"}</b> in Supabase to turn on Discover.</div>}
 
       {/* Follow a company */}
       <section className="card fade-up p-5 sm:p-6">
-        <form onSubmit={follow} className="flex flex-wrap items-center gap-3">
-          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Company name, or its careers link (Greenhouse, Lever, Ashby)" className="field min-w-0 flex-1" style={{ minWidth: 240 }} />
+        <form onSubmit={(e) => { setOpen(false); follow(e); }} className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-1" style={{ minWidth: 240 }}>
+            <input
+              value={input}
+              onChange={(e) => { setInput(e.target.value); setOpen(true); }}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setTimeout(() => setOpen(false), 150)}
+              onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+              placeholder="Search a company or paste its careers link"
+              className="field w-full"
+              autoComplete="off"
+            />
+            {open && query.length >= 2 && !isLink && (
+              <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line bg-card shadow-[0_24px_50px_-24px_rgba(0,30,70,.45)]">
+                {[...sugMatches.map((c) => ({ key: `s:${c.slug}`, name: c.name, sub: "Suggested · hiring in India", followed: isFollowed(c.ats, c.slug), go: () => { setOpen(false); follow(null, c.slug); } })),
+                  ...found.map((b) => ({ key: `b:${b.ats}:${b.slug}`, name: b.name, sub: `${b.jobs} open job${b.jobs === 1 ? "" : "s"}${b.india ? ` · ${b.india} in India or remote` : " · none in India right now"}`, followed: isFollowed(b.ats, b.slug), go: () => followBoard(b) }))].map((r) => (
+                  <button key={r.key} type="button" disabled={r.followed || !!busy} onMouseDown={(e) => e.preventDefault()} onClick={r.go} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-brand-soft/60 disabled:opacity-60">
+                    <span className="w-[150px] shrink-0"><CompanyWordmark name={r.name} jobUrl={null} height={20} iconSize={26} nameClass="truncate text-[0.9rem] font-bold text-ink" /></span>
+                    <span className="min-w-0 flex-1 truncate text-[0.82rem] text-muted">{r.sub}</span>
+                    <span className="shrink-0 text-[0.82rem] font-semibold text-brand">{r.followed ? "Following" : busy === r.key ? <Spinner size={13} /> : <span className="flex items-center gap-1"><Plus size={13} /> Follow</span>}</span>
+                  </button>
+                ))}
+                {searching && <div className="flex items-center gap-2 px-4 py-3 text-[0.84rem] text-muted"><Spinner size={13} /> Searching...</div>}
+                {!searching && !sugMatches.length && !found.length && (
+                  <div className="flex items-start gap-3 px-4 py-3.5">
+                    <SearchX size={18} className="mt-0.5 shrink-0 text-muted" />
+                    <span className="text-[0.84rem] text-muted"><b className="text-ink">No job board found for &quot;{query}&quot;.</b> Save its jobs from LinkedIn or Naukri with the extension.</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <button disabled={adding || !input.trim()} className="btn btn-clay h-11 px-5">{adding ? <Spinner /> : <Plus size={16} />} Follow company</button>
         </form>
         {msg && <p className={`mt-2.5 text-[0.86rem] font-medium ${msg.tone === "good" ? "text-good" : "text-bad"}`}>{msg.text}</p>}
@@ -134,9 +198,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
             ))}
             {refreshing && <span className="flex items-center gap-1.5 text-[0.8rem] text-muted"><Spinner /> Checking for new jobs</span>}
           </div>
-        ) : (
-          <p className="mt-3 text-[0.86rem] text-muted">Follow the companies you&apos;d like to work at. Jobcraft reads their public job boards and shows every opening here, newest and best-fitting first.</p>
-        )}
+        ) : null}
         {followed.length > 0 && more.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <span className="mr-1 text-[0.8rem] font-semibold text-muted">More to follow</span>
@@ -167,7 +229,6 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
               </div>
             </div>
           ))}
-          <p className="text-[0.84rem] text-muted">These companies publish their openings on public job boards (Greenhouse, Lever, Ashby). Any company that does can be followed - type its name or paste its careers link above.</p>
         </section>
       )}
 
