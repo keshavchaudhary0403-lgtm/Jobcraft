@@ -2,12 +2,14 @@ import { currentUser } from "@/lib/current-user";
 import { aiLimited, gateResponse } from "@/lib/rate-limit";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { aiErrorMessage, checkLimits, logUsage, runStructured } from "@/lib/ai";
-import { buildTask, SCHEMAS, type Analysis, type LinkedInResult, type Outreach, type ResumeResult } from "@/lib/tasks";
+import { buildTask, SCHEMAS, type Analysis, type CareerMap, type LinkedInResult, type Outreach, type ResumeResult } from "@/lib/tasks";
 import type { Application, Profile } from "@/lib/types";
 
 export const maxDuration = 300;
 
-type Body = { task: "analysis" | "resume" | "outreach" | "linkedin"; applicationId?: string; extra?: Record<string, string> };
+type Body = { task: "analysis" | "resume" | "outreach" | "linkedin" | "cover_letter" | "referral" | "company_brief" | "career_map"; applicationId?: string; extra?: Record<string, string> };
+/** Tasks about the user, not one job. */
+const PROFILE_TASKS = new Set(["linkedin", "career_map"]);
 
 export async function POST(req: Request) {
   const supabase = await createClient();
@@ -22,7 +24,7 @@ export async function POST(req: Request) {
   if (!profile.is_active) return Response.json({ error: "Your account is paused." }, { status: 403 });
 
   let app: Application | undefined;
-  if (task !== "linkedin") {
+  if (!PROFILE_TASKS.has(task)) {
     const { data } = await supabase.from("applications").select("*").eq("id", applicationId ?? "").single<Application>();
     if (!data) return Response.json({ error: "Job not found" }, { status: 404 });
     app = data;
@@ -81,6 +83,12 @@ export async function POST(req: Request) {
         .eq("id", app!.id);
     } else if (task === "linkedin") {
       await supabase.from("profiles").update({ linkedin_result: data as LinkedInResult }).eq("id", user.id);
+    } else if (task === "career_map") {
+      const m = data as CareerMap;
+      m.roles = m.roles.map((r) => ({ ...r, fit: Math.max(0, Math.min(100, Math.round(r.fit))) }));
+      await supabase.from("profiles").update({ career_map: { ...m, made_at: now, goal: extra?.goal ?? "" } }).eq("id", user.id);
+    } else if (task === "cover_letter" || task === "referral" || task === "company_brief") {
+      await supabase.from("applications").update({ [task]: { ...(data as object), made_at: now }, updated_at: now }).eq("id", app!.id);
     }
     return Response.json({ data });
   } catch (err) {

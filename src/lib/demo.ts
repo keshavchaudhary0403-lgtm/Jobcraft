@@ -105,6 +105,42 @@ export const FIXTURES: Record<string, unknown> = {
       "I fix service quality at scale.\nAt QuickNest I run partner operations across 4 cities and cut partner churn from 18% to 9% in two quarters.\n\nMy work sits where operations meets people: choosing the right partners, training them, and building simple reviews that keep quality high.\n\nI'm looking for a senior operations or category role in consumer services.",
     skills: ["Operations Management", "Partner Management", "Process Improvement", "Team Leadership", "SQL"],
   },
+  cover_letter: {
+    subject: "Application - Senior Operations Manager - Riya Mehta",
+    letter: "Dear Hiring Team,\n\nYour growth across cities depends on service partners who stay and do good work. That is the problem I have spent the last three years solving, and it is why this role caught my eye.\n\nAt QuickNest I run partner operations across 4 cities. I rebuilt how we choose, train and review partners, and cut partner churn from 18% to 9% in two quarters.\n\nI also set up weekly quality reviews with city leads and manage a team of 12.\n\nMy notice period is 60 days. I would welcome a conversation about how I would approach your partner network.\n\nRiya Mehta",
+  },
+  referral: {
+    schools: ["IIM Lucknow"],
+    past_companies: ["QuickNest", "HomeServe India"],
+    teams: ["Operations", "Supply"],
+    ask_alumni: "Hi [Name], I'm a fellow [College] alum. I saw the Senior Operations Manager opening at your company and I'd love to apply. At QuickNest I cut partner churn from 18% to 9% across 4 cities. Would you be open to referring me, or a 10-minute chat about the team?",
+    ask_ex_colleague: "Hi [Name], it's been a while since [Company we worked at]! I hope the new role is going well. I'm applying for the Senior Operations Manager role at your company. Would you be comfortable referring me? Happy to share my resume and a short note.",
+    ask_team_member: "Hi [Name], I've been following how your team scales partner quality across cities. I lead partner operations at QuickNest, where we cut churn from 18% to 9%. I'm applying for the Senior Operations Manager role. Any advice, or would you be open to referring me?",
+    follow_up: "Hi [Name], just bumping this up in case it got buried. Totally understand if now isn't a good time. Thanks either way!",
+  },
+  company_brief: {
+    summary: "A consumer services marketplace connecting households with vetted service professionals. This role exists to keep partner quality high as they expand.",
+    what_they_do: "Home services booked through an app: cleaning, repairs, beauty and more, delivered by trained partners.",
+    business_model: "Takes a commission on each booking and sells subscriptions and products to partners.",
+    stage: "Late-stage, venture backed.",
+    size: "Several thousand employees, operating in major Indian cities and a few international markets.",
+    known_for: ["Standardised, trained service partners", "Strong app experience"],
+    recent: ["Expanding into new cities (as of 2026)"],
+    culture: ["Fast-paced and metrics-driven", "Ops roles own clear numbers like ratings and churn"],
+    watch_outs: ["Check how partner targets are set for this role"],
+    questions_to_ask: ["Which partner metric matters most for this role in the first 90 days?", "How do city teams and the central ops team split decisions?", "What made the last person in this role successful?"],
+    pay_note: "Usually a fixed salary plus a performance variable; ESOPs are common at senior levels.",
+    confidence: "medium",
+  },
+  career_map: {
+    summary: "Strong multi-city operations manager with a clear, measurable result in partner quality. The best next step is a senior ops or category role in consumer services.",
+    strengths: ["Cut partner churn from 18% to 9% across 320 partners", "Runs operations across 4 cities", "Leads a team of 12"],
+    roles: [
+      { title: "Senior Operations Manager", fit: 85, level: "Same level", why: "Directly matches multi-city partner operations at QuickNest.", salary_band: "₹18-26 LPA", gaps: ["P&L ownership not shown"], next_steps: ["Add the cost impact of the churn result"], search_terms: ["Senior Operations Manager", "City Operations Head"] },
+      { title: "Regional Operations Head", fit: 68, level: "Step up", why: "Already runs 4 cities; needs proof of owning a region's numbers.", salary_band: "₹28-40 LPA", gaps: ["Region-level P&L", "Larger team size"], next_steps: ["Prepare a story about a city turnaround"], search_terms: ["Regional Operations Head", "Zonal Head Operations"] },
+      { title: "Category Manager - Services", fit: 60, level: "Lateral move", why: "Partner and quality work overlaps with category growth.", salary_band: "₹18-28 LPA", gaps: ["Pricing and growth metrics"], next_steps: ["Highlight any pricing or assortment decisions"], search_terms: ["Category Manager", "Category Lead"] },
+    ],
+  },
 };
 
 export async function demoStructured<T>(name: string): Promise<T> {

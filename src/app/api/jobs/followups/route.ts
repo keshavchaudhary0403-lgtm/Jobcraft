@@ -1,6 +1,6 @@
 import { currentUser } from "@/lib/current-user";
 import { createClient } from "@/lib/supabase/server";
-import { followUp, todayIST } from "@/lib/followups";
+import { followDaysOf, followUp, todayIST } from "@/lib/followups";
 import { stageDates } from "@/lib/stages";
 import type { Application } from "@/lib/types";
 
@@ -11,7 +11,9 @@ export async function GET() {
   if (!user) return Response.json({ error: "Log in to Jobcraft first." }, { status: 401 });
   const { data } = await supabase.from("applications").select("*").eq("user_id", user.id).eq("status", "applied").returns<Application[]>();
   const today = todayIST();
-  const due = (data ?? []).filter((a) => followUp(a, today).due).map((a) => ({ id: a.id, company: a.company, role: a.role, days: followUp(a, today).days }));
+  const { data: p } = await supabase.from("profiles").select("apply_info").eq("id", user.id).single();
+  const after = followDaysOf(p);
+  const due = (data ?? []).filter((a) => followUp(a, today, after).due).map((a) => ({ id: a.id, company: a.company, role: a.role, days: followUp(a, today, after).days }));
   return Response.json({ count: due.length, jobs: due });
 }
 

@@ -13,10 +13,12 @@ const MISSING = new Set(["42P01", "PGRST205"]);
 /** Catalog jobs seen by a crawl in the last few days are still open. */
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 
-export default async function DiscoverPage() {
+export default async function DiscoverPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
   const { supabase, profile } = await requireUser();
   // words of the target role that say what the job is ("operations", "regional"), to pick catalog jobs worth ranking
-  const words = [...new Set(`${profile.target_role ?? ""} ${profile.current_title ?? ""}`.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w)))].slice(0, 6);
+  // a search from the Career map ("?q=Category Manager") picks catalog jobs for that role instead
+  const words = [...new Set((q?.trim() ? q : `${profile.target_role ?? ""} ${profile.current_title ?? ""}`).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w)))].slice(0, 6);
   const since = daysAgo(3);
   let catalogQ = supabase.from("catalog_jobs").select("id, company_id, company, role, location, url, posted_at, first_seen").eq("near_india", true).gte("last_seen", since).order("posted_at", { ascending: false, nullsFirst: false }).limit(800);
   if (words.length) catalogQ = catalogQ.or(words.map((w) => `role.ilike.%${w.slice(0, 6)}%`).join(","));
@@ -30,7 +32,7 @@ export default async function DiscoverPage() {
   ]);
 
   const seen = new Map((state ?? []).map((s) => [s.job_id as string, s.status as string]));
-  const me = { target: profile.target_role, title: profile.current_title, city: profile.city };
+  const me = q?.trim() ? { target: q, title: null, city: profile.city } : { target: profile.target_role, title: profile.current_title, city: profile.city };
   const fromCatalog: Found[] = (catalog ?? [])
     .filter((j) => seen.get(j.id) !== "saved")
     .map((j) => ({ ...j, watch_id: null, kind: "catalog" as const, status: (seen.get(j.id) === "dismissed" ? "dismissed" : "new") as Found["status"], score: scoreJob({ role: j.role, location: j.location ?? "" }, me) }))
@@ -46,6 +48,7 @@ export default async function DiscoverPage() {
       followed={(watches ?? []) as Followed[]}
       jobs={jobs}
       city={profile.city}
+      initialQ={q ?? ""}
       catalog={catalogError ? null : { companies: companies?.length ?? 0, updated: companies?.[0]?.crawled_at ?? null, stale: (companies?.length ?? 0) < CATALOG.length || (companies ?? []).some((c) => !c.crawled_at || c.crawled_at < daysAgo(1)) }}
       needsMigration={error ? (error.code === "42501" ? "014" : MISSING.has(error.code) ? "013" : null) : catalogError && (MISSING.has(catalogError.code) || catalogError.code === "42501") ? "015" : null}
     />

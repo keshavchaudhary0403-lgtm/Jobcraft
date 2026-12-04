@@ -18,9 +18,9 @@ type Dialog = { stage: Status; mode: "move" | "edit"; date: string } | null;
  * Where this job stands: Saved → Applied → Interviewing → Offer, or ended (Rejected / Withdrawn).
  * Every stage after Saved carries the date the user gives when moving the job there, and it can be corrected.
  */
-export function StageTracker({ app, onChange, onWrite }: { app: Application; onChange: (patch: Partial<Application>) => Promise<void>; /** open Outreach to write the follow-up */ onWrite?: () => void }) {
+export function StageTracker({ app, onChange, onWrite, followDays }: { app: Application; onChange: (patch: Partial<Application>) => Promise<void>; /** open Outreach to write the follow-up */ onWrite?: () => void; /** the user's follow-up setting (days) */ followDays?: number }) {
   const [day] = useState(todayIST);
-  const fu = followUp(app, day);
+  const fu = followUp(app, day, followDays);
   const dates = stageDates(app);
   const at = reached(app);
   const ended = (ENDINGS as readonly string[]).includes(app.status);

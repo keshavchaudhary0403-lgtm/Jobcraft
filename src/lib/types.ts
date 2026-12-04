@@ -26,6 +26,8 @@ export type Profile = {
   apply_info?: ApplyInfo | null;
   /** Answers to common application questions, reused by autofill (migration 013). */
   saved_answers?: SavedAnswer[] | null;
+  /** Career map: realistic next roles (migration 016). */
+  career_map?: unknown;
   /** null = app default. */
   ai_model?: string | null;
 };
@@ -53,6 +55,10 @@ export type Application = {
   /** Closed-listing check (migration 013). */
   listing_checked_at?: string | null;
   listing_closed_at?: string | null;
+  /** AI-written per job (migration 016): cover letter, referral finder + asks, company brief. */
+  cover_letter?: unknown;
+  referral?: unknown;
+  company_brief?: unknown;
   notes: string | null;
   tailored_resume: string | null;
   location: string | null;
@@ -95,5 +101,7 @@ export type ApplyInfo = {
   /** e.g. "Indian citizen - no sponsorship needed". Left blank = autofill never answers authorization questions. */
   work_authorization?: string;
   relocate?: string;
+  /** Days after applying before a follow-up reminder (default 7). */
+  follow_up_days?: number;
 };
 export type SavedAnswer = { q: string; a: string };

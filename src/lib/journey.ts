@@ -10,7 +10,7 @@ export const openQs = (a: Application) => {
 };
 
 /** The whole journey for one job, in order: decode → questions → resume → outreach → applied → interview → offer. */
-export function journey(a: Application, practised: Set<string>) {
+export function journey(a: Application, practised: Set<string>, followDays?: number) {
   const an = !!a.analysis;
   const sent = ["applied", "interviewing", "offer", "rejected"].includes(a.status);
   const at = (tab?: string) => `/jobs/${a.id}${tab ? `?tab=${tab}` : ""}`;
@@ -22,7 +22,7 @@ export function journey(a: Application, practised: Set<string>) {
     { label: "Outreach", done: !!a.outreach, cta: "Write outreach", href: at("outreach") },
     { label: "Applied", done: sent, cta: "Mark as applied", href: at() },
     // a week with no reply after applying: follow up (Outreach writes the note)
-    { label: "Follow-up", done: !followUp(a, todayIST()).due, cta: "Send a follow-up", href: at("outreach") },
+    { label: "Follow-up", done: !followUp(a, todayIST(), followDays).due, cta: "Send a follow-up", href: at("outreach") },
     { label: "Interview", done: ["interviewing", "offer"].includes(a.status) || practised.has(a.id), cta: "Practise interview", href: at("practice") },
     { label: "Offer", done: a.status === "offer", cta: "Negotiate", href: "/negotiation" },
   ];

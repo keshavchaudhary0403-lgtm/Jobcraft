@@ -29,6 +29,7 @@ export function JobsGrid({
   initialFilter = "",
   initialSort = "recent",
   limit = 5,
+  followDays,
 }: {
   jobs: Application[];
   practised: string[];
@@ -36,6 +37,8 @@ export function JobsGrid({
   initialFilter?: string;
   initialSort?: string;
   limit?: number;
+  /** the user's follow-up reminder setting (days) */
+  followDays?: number;
 }) {
   const router = useRouter();
   const done = useMemo(() => new Set(practised), [practised]);
@@ -277,13 +280,14 @@ export function JobsGrid({
                   onMouseDown={(e) => e.shiftKey && e.preventDefault()}
                   className={`${row} ${on ? "bg-brand-soft/70" : "hover:bg-line-2/70"}`}
                 >
-                  <JobRowContent a={a} practised={done} lead={<Box on={on} />} headed trailing={<span className="hidden w-9 shrink-0 sm:block xl:mx-6" />} />
+                  <JobRowContent a={a} practised={done} followDays={followDays} lead={<Box on={on} />} headed trailing={<span className="hidden w-9 shrink-0 sm:block xl:mx-6" />} />
                 </button>
               ) : (
                   // Whole row opens the job (stretched link underneath); Analyse and Delete sit above it.
                   <div className={`${row} group relative hover:bg-line-2/70`}>
                     <Link href={`/jobs/${a.id}`} className="absolute inset-0" aria-label={`${a.role} at ${a.company}`} />
                     <JobRowContent
+                      followDays={followDays}
                       a={a}
                       practised={done}
                       headed

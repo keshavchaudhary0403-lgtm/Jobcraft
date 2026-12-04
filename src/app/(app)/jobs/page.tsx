@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { JobsGrid } from "@/components/JobsGrid";
+import { followDaysOf } from "@/lib/followups";
 import { ListingCheck } from "@/components/ListingCheck";
 import { requireUser } from "@/lib/auth";
 import type { Application } from "@/lib/types";
@@ -10,7 +11,7 @@ export const metadata = { title: "Jobs" };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string; sort?: string }> }) {
   const { status, sort = "recent" } = await searchParams;
-  const { supabase } = await requireUser();
+  const { supabase, profile } = await requireUser();
   const [{ data: all }, { data: sessions }] = await Promise.all([
     supabase.from("applications").select("*").order("updated_at", { ascending: false }).returns<Application[]>(),
     supabase.from("sessions").select("application_id").eq("kind", "interview"),
@@ -41,7 +42,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       ) : (
         <>
           {/* Search, filters, sort and Select all live in the list itself (instant, no page reload). */}
-          <JobsGrid jobs={jobs} practised={[...practised]} initialFilter={status} initialSort={sort} />
+          <JobsGrid jobs={jobs} practised={[...practised]} initialFilter={status} initialSort={sort} followDays={followDaysOf(profile)} />
         </>
       )}
     </div>

@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { BellRing, Check, PenLine } from "lucide-react";
 import { CompanyWordmark } from "./CompanyWordmark";
-import { FOLLOW_DAYS } from "@/lib/followups";
+import { FollowDaysPicker } from "./FollowDaysPicker";
 
 type Due = { id: string; company: string; role: string; days: number; job_url: string | null; company_domain?: string | null; company_logo?: string | null };
 
 /** Home: applications with no reply after a week - nudge to follow up (Outreach writes the note). */
-export function FollowUps({ jobs }: { jobs: Due[] }) {
+export function FollowUps({ jobs, after }: { jobs: Due[]; /** the user's reminder setting, days */ after: number }) {
   const [list, setList] = useState(jobs);
   const [busy, setBusy] = useState<string | null>(null);
   if (!list.length) return null;
@@ -25,10 +25,11 @@ export function FollowUps({ jobs }: { jobs: Due[] }) {
     <section className="card fade-up p-5 sm:p-6">
       <div className="flex items-center gap-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-clay-soft text-clay"><BellRing size={17} /></span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="text-[1.2rem] font-bold leading-tight">Follow-ups due <span className="ml-1 text-clay">{list.length}</span></h2>
-          <p className="text-[0.84rem] text-muted">No reply {FOLLOW_DAYS}+ days after applying - a short note to the hiring team helps.</p>
+          <p className="text-[0.84rem] text-muted">No reply {after}+ days after applying - a short note to the hiring team helps.</p>
         </div>
+        <FollowDaysPicker value={after} />
       </div>
       <ul className="mt-4 divide-y divide-line">
         {list.slice(0, 5).map((j) => (

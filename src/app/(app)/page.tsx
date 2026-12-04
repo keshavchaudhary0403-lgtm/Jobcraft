@@ -13,7 +13,7 @@ import { journey } from "@/lib/journey";
 import { HomeTracker } from "@/components/HomeTracker";
 import { FollowUps } from "@/components/FollowUps";
 import { ListingCheck } from "@/components/ListingCheck";
-import { followUp } from "@/lib/followups";
+import { followDaysOf, followUp } from "@/lib/followups";
 import { stageDates } from "@/lib/stages";
 
 function greeting() {
@@ -119,12 +119,12 @@ export default async function Home() {
         </Link>
       ) : (
         <div className="space-y-5">
-          <FollowUps jobs={all.filter((a) => followUp(a, lastWeek()[6].key).due).map((a) => ({ id: a.id, company: a.company, role: a.role, days: followUp(a, lastWeek()[6].key).days, job_url: a.job_url, company_domain: a.company_domain, company_logo: a.company_logo }))} />
+          <FollowUps after={followDaysOf(profile)} jobs={all.filter((a) => followUp(a, lastWeek()[6].key, followDaysOf(profile)).due).map((a) => ({ id: a.id, company: a.company, role: a.role, days: followUp(a, lastWeek()[6].key, followDaysOf(profile)).days, job_url: a.job_url, company_domain: a.company_domain, company_logo: a.company_logo }))} />
           <HomeTracker jobs={all} today={lastWeek()[6].key} />
           <section className="fade-up">
             <h2 className="mb-3 text-[1.6rem] font-bold leading-none">Your jobs</h2>
             {/* Same compact list as the Jobs page: latest 6, with a search across every live job. */}
-            <JobsGrid jobs={live} practised={[...practised]} variant="home" limit={6} />
+            <JobsGrid jobs={live} practised={[...practised]} variant="home" limit={6} followDays={followDaysOf(profile)} />
           </section>
 
         </div>

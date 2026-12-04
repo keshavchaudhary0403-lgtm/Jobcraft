@@ -23,14 +23,14 @@ const PAGE = 40;
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
  * ranked against your target role and city - free, no AI credit. Save the good ones to Jobcraft in one click.
  */
-export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, catalog, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; catalog: { companies: number; updated: string | null; stale: boolean } | null; needsMigration: "013" | "014" | "015" | null }) {
+export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, catalog, needsMigration, initialQ = "" }: { followed: Followed[]; jobs: Found[]; city: string | null; initialQ?: string; catalog: { companies: number; updated: string | null; stale: boolean } | null; needsMigration: "013" | "014" | "015" | null }) {
   const router = useRouter();
   const [followed, setFollowed] = useState(initialFollowed);
   const [jobs, setJobs] = useState(initialJobs);
   const [input, setInput] = useState("");
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ);
   const [near, setNear] = useState(true);
   const [sort, setSort] = useState<"match" | "new">("match");
   const [only, setOnly] = useState<string | null>(null);

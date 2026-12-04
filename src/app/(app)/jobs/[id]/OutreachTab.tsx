@@ -7,6 +7,7 @@ import type { Analysis, Outreach } from "@/lib/tasks";
 import { CopyButton, Spinner, Working, useAsk } from "@/components/client-ui";
 import { useGenerate } from "@/components/useGenerate";
 import { hiringLabel, hiringPeople } from "@/lib/hiring-contact";
+import { ReferralCover } from "./ReferralCover";
 
 export function OutreachTab({ app, onUpdate }: { app: Application; onUpdate: (p: Partial<Application>) => void }) {
   const o = app.outreach as Outreach | null;
@@ -44,6 +45,7 @@ export function OutreachTab({ app, onUpdate }: { app: Application; onUpdate: (p:
     : [];
 
   return (
+    <div className="space-y-5">
     <div className="grid items-stretch gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
       {dialog}
       {/* Left: find + write */}
@@ -148,6 +150,8 @@ export function OutreachTab({ app, onUpdate }: { app: Application; onUpdate: (p:
           </div>
         )}
       </div>
+    </div>
+    <ReferralCover app={app} onUpdate={onUpdate} />
     </div>
   );
 }

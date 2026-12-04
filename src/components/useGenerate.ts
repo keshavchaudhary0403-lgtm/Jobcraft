@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 
 /** Calls /api/generate for a structured task. */
-export function useGenerate<T>(task: "analysis" | "resume" | "outreach" | "linkedin", applicationId?: string) {
+export function useGenerate<T>(task: "analysis" | "resume" | "outreach" | "linkedin" | "cover_letter" | "referral" | "company_brief" | "career_map", applicationId?: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const run = useCallback(

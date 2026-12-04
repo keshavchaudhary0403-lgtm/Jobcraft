@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Building2,
   Check,
   ChevronRight,
   ExternalLink,
@@ -26,6 +27,7 @@ import { ResumeTab } from "./ResumeTab";
 import { OutreachTab } from "./OutreachTab";
 import { PracticeTab } from "./PracticeTab";
 import { StageTracker } from "./StageTracker";
+import { CompanyBriefPanel } from "./CompanyBrief";
 import { stageDates } from "@/lib/stages";
 
 const TABS = [
@@ -44,12 +46,14 @@ export function JobView({
   coachMessages,
   interviews,
   initialTab,
+  followDays,
 }: {
   app: Application;
   coachSessionId: string;
   coachMessages: Message[];
   interviews: Session[];
   initialTab?: string;
+  followDays?: number;
 }) {
   const router = useRouter();
   const [app, setApp] = useState(initial);
@@ -61,6 +65,7 @@ export function JobView({
   const [coach, setCoach] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showJd, setShowJd] = useState(false);
+  const [showBrief, setShowBrief] = useState(false);
   const a = app.analysis as Analysis | null;
   const analysed = !!a;
   const patchLocal = (p: Partial<Application>) => setApp((x) => ({ ...x, ...p }));
@@ -120,6 +125,7 @@ export function JobView({
             <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
               {[
                 { label: "Job description", icon: FileText, on: () => setShowJd(true) },
+                { label: "Company", icon: Building2, on: () => setShowBrief(true) },
                 { label: "Edit", icon: Pencil, on: () => setEditing(true) },
               ].map(({ label, icon: Icon, on }) => (
                 <button key={label} onClick={on} className="btn btn-ghost h-9 px-3.5 text-[0.86rem]"><Icon size={14} /> {label}</button>
@@ -151,7 +157,7 @@ export function JobView({
         </div>
       </section>
 
-      <StageTracker app={app} onChange={update} onWrite={() => setTab("outreach")} />
+      <StageTracker app={app} onChange={update} onWrite={() => setTab("outreach")} followDays={followDays} />
 
       {/* ── Chapters ── */}
       <nav className="grid grid-cols-2 gap-3 md:grid-cols-4 fade-up">
@@ -194,6 +200,10 @@ export function JobView({
           <span className="block text-[0.74rem] text-muted">About this job</span>
         </span>
       </button>
+
+      <Modal open={showBrief} onClose={() => setShowBrief(false)} title={`About ${app.company}`} width={720}>
+        <CompanyBriefPanel app={app} onUpdate={patchLocal} />
+      </Modal>
 
       <Modal open={showJd} onClose={() => setShowJd(false)} title="Job description" width={720}>
         <div className="thin-scroll max-h-[65vh] overflow-y-auto pr-2">{app.jd ? <JdText text={app.jd} /> : <p className="text-muted">No job description saved.</p>}</div>

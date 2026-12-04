@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, ChevronRight, ChevronUp, Compass, House, IndianRupee, LogOut, Menu, Mic, Plus, Settings2, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, ChevronUp, Compass, House, Map as MapIcon, IndianRupee, LogOut, Menu, Mic, Plus, Settings2, UserRound, X } from "lucide-react";
 import { Logo, LogoMark } from "./Logo";
 import { LinkedInIcon } from "./icons";
 import { Avatar } from "./ProfilePhoto";
@@ -30,6 +30,7 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
       label: "Workspace",
       items: [
         { href: "/", label: "Home", icon: House },
+        { href: "/career", label: "Career map", icon: MapIcon },
         { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness, count: jobs },
         { href: "/discover", label: "Discover", icon: Compass },
         { href: "/linkedin", label: "LinkedIn", icon: LinkedInIcon },
@@ -160,6 +161,7 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
             {/* Destinations */}
             <div className="card mt-3 divide-y divide-line overflow-hidden p-0">
               {[
+                { href: "/career", label: "Career map", sub: "Roles that fit you next", icon: MapIcon, tone: 3 },
                 { href: "/discover", label: "Discover", sub: "New jobs at companies you follow", icon: Compass, tone: 2 },
                 { href: "/linkedin", label: "LinkedIn", sub: "Headline, About and skills", icon: LinkedInIcon, tone: 1 },
                 { href: "/profile", label: "My profile", sub: "Details and resume", icon: UserRound, tone: 0 },

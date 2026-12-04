@@ -17,10 +17,10 @@ export const STATUS_BAR: Record<Status, string> = {
   withdrawn: "bg-faint",
 };
 
-export function JobTile({ a, practised }: { a: Application; practised: Set<string> }) {
+export function JobTile({ a, practised, followDays }: { a: Application; practised: Set<string>; followDays?: number }) {
   const an = a.analysis as Analysis | null;
   const m = an ? an.fit_score * 10 : null;
-  const steps = journey(a, practised);
+  const steps = journey(a, practised, followDays);
   const cur = steps.findIndex((s) => !s.done);
   const next = cur >= 0 && !["rejected", "withdrawn"].includes(a.status) ? steps[cur] : null;
   const st = STATUS_META[a.status];
@@ -129,7 +129,7 @@ export function JobRowHeader({ lead, trailing }: { lead?: React.ReactNode; trail
  * Pure layout: the caller wraps it in a link, a checkbox button or a radio button and passes `lead` (e.g. the box).
  * The status chip shows beside the role only once the job has moved past "Saved" (every job starts there).
  */
-export function JobRowContent({ a, practised, lead, showNext = true, showTime = true, action, headed = false, trailing }: {
+export function JobRowContent({ a, practised, lead, showNext = true, showTime = true, action, headed = false, trailing, followDays }: {
   a: Application;
   practised?: Set<string>;
   lead?: React.ReactNode;
@@ -140,9 +140,11 @@ export function JobRowContent({ a, practised, lead, showNext = true, showTime = 
   /** Under a JobRowHeader: no "Next:" prefix, and a narrow match column (just the %, nothing until analysed). */
   headed?: boolean;
   trailing?: React.ReactNode;
+  /** the user's follow-up reminder setting */
+  followDays?: number;
 }) {
   const an = a.analysis as Analysis | null;
-  const steps = showNext ? journey(a, practised ?? new Set()) : [];
+  const steps = showNext ? journey(a, practised ?? new Set(), followDays) : [];
   const next = showNext && !["rejected", "withdrawn"].includes(a.status) ? steps.find((s) => !s.done) : undefined;
   const st = STATUS_META[a.status];
   const fit = an ? an.fit_score * 10 : null;

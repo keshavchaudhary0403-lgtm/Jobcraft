@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ClipboardCheck, MessageSquareText, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ApplyInfo, SavedAnswer } from "@/lib/types";
+import { FollowDaysPicker } from "@/components/FollowDaysPicker";
+import { followDaysOf } from "@/lib/followups";
 
 const FIELDS: { key: keyof ApplyInfo; label: string; placeholder: string }[] = [
   { key: "notice_period", label: "Notice period", placeholder: "e.g. 60 days (negotiable)" },
@@ -22,12 +24,16 @@ export function ApplyDetails({ userId, info: initialInfo, answers: initialAnswer
   const [info, setInfo] = useState<ApplyInfo>(initialInfo);
   const [answers, setAnswers] = useState<SavedAnswer[]>(initialAnswers);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const dirty = JSON.stringify(info) !== JSON.stringify(initialInfo) || JSON.stringify(answers) !== JSON.stringify(initialAnswers);
+  const dirty = FIELDS.some((f) => (info[f.key] ?? "") !== (initialInfo[f.key] ?? "")) || JSON.stringify(answers) !== JSON.stringify(initialAnswers);
 
   async function save() {
     setState("saving");
     const clean = answers.map((a) => ({ q: a.q.trim(), a: a.a.trim() })).filter((a) => a.q && a.a);
-    const { error } = await createClient().from("profiles").update({ apply_info: info, saved_answers: clean }).eq("id", userId);
+    const db = createClient();
+    // keep settings saved elsewhere (e.g. the follow-up reminder) - only this form's fields change
+    const { data: cur } = await db.from("profiles").select("apply_info").eq("id", userId).single();
+    const mine = Object.fromEntries(FIELDS.map((f) => [f.key, info[f.key] ?? ""]));
+    const { error } = await db.from("profiles").update({ apply_info: { ...(cur?.apply_info ?? {}), ...mine }, saved_answers: clean }).eq("id", userId);
     setState(error ? "error" : "saved");
     if (!error) setAnswers(clean);
   }
@@ -49,6 +55,11 @@ export function ApplyDetails({ userId, info: initialInfo, answers: initialAnswer
             <input className="field" value={info[f.key] ?? ""} placeholder={f.placeholder} onChange={(e) => { setInfo({ ...info, [f.key]: e.target.value }); setState("idle"); }} />
           </label>
         ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-line-2/70 px-4 py-3">
+        <span className="text-[0.88rem] font-semibold text-ink">Follow-up reminder</span>
+        <span className="text-[0.82rem] text-muted">after you apply and hear nothing back</span>
+        <FollowDaysPicker value={followDaysOf({ apply_info: initialInfo })} className="ml-auto" />
       </div>
       <p className="mt-2 text-[0.8rem] text-muted">Name, email, phone, city, current title, experience, current CTC and LinkedIn come from your profile above. Work authorization stays unanswered on forms until you fill it here. Gender, caste, disability and similar questions are never filled.</p>
 

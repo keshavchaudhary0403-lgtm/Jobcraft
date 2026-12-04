@@ -91,6 +91,17 @@ export type ResumeResult = {
 export type Outreach = { connection_note: string; message: string };
 export type DetectedJob = { company: string | null; role: string | null; location: string | null; company_type: string | null };
 export type LinkedInResult = { headlines: string[]; about: string; skills: string[] };
+export type CoverLetter = { subject: string; letter: string };
+export type Referral = { schools: string[]; past_companies: string[]; teams: string[]; ask_alumni: string; ask_ex_colleague: string; ask_team_member: string; follow_up: string };
+export type CompanyBrief = {
+  summary: string; what_they_do: string; business_model: string; stage: string; size: string;
+  known_for: string[]; recent: string[]; culture: string[]; watch_outs: string[]; questions_to_ask: string[]; pay_note: string; confidence: "high" | "medium" | "low";
+};
+export type CareerMap = {
+  summary: string;
+  strengths: string[];
+  roles: { title: string; fit: number; level: string; why: string; salary_band: string; gaps: string[]; next_steps: string[]; search_terms: string[] }[];
+};
 
 // ───────────────────────── Schemas ─────────────────────────
 export const SCHEMAS = {
@@ -133,6 +144,18 @@ export const SCHEMAS = {
   outreach: obj({ connection_note: str, message: str }),
   detect_job: obj({ company: nstr, role: nstr, location: nstr, company_type: nstr }),
   linkedin: obj({ headlines: arr(str), about: str, skills: arr(str) }),
+  cover_letter: obj({ subject: str, letter: str }),
+  referral: obj({ schools: arr(str), past_companies: arr(str), teams: arr(str), ask_alumni: str, ask_ex_colleague: str, ask_team_member: str, follow_up: str }),
+  company_brief: obj({
+    summary: str, what_they_do: str, business_model: str, stage: str, size: str,
+    known_for: arr(str), recent: arr(str), culture: arr(str), watch_outs: arr(str), questions_to_ask: arr(str), pay_note: str,
+    confidence: { type: "string", enum: ["high", "medium", "low"] },
+  }),
+  career_map: obj({
+    summary: str,
+    strengths: arr(str),
+    roles: arr(obj({ title: str, fit: { type: "integer" }, level: str, why: str, salary_band: str, gaps: arr(str), next_steps: arr(str), search_terms: arr(str) })),
+  }),
 };
 
 export type TaskName = keyof typeof SCHEMAS;
@@ -290,6 +313,78 @@ NO abstract theory, NO lecturing, NO buzzwords, NO flattery, NO hedging. ${TRUTH
         ]
           .filter(Boolean)
           .join("\n\n"),
+      };
+
+    case "cover_letter":
+      return {
+        instructions: `Write a cover letter for this job, from the candidate, in Indian business English.
+subject: a short email subject line for sending the application ("Application - <Role> - <Name>").
+letter: 200 to 280 words, 4 short paragraphs, no address block or date:
+1. why this role at THIS company - one specific thing about their business or the problem in the JD, not flattery;
+2. the candidate's strongest real result that maps to the job's main need, with its number;
+3. one or two more proofs that cover the next most important requirements;
+4. a confident close: notice period / availability if known, and that they would welcome a conversation.
+Open with "Dear Hiring Team," unless a hiring contact is named. Sign off with the candidate's name. ${TRUTH_RULE}`,
+        input: [
+          candidateBlock(profile),
+          jobBlock(app!),
+          (app!.analysis as Analysis | null)?.real_problem && `=== THE JOB'S REAL PROBLEM (recruiter's read) ===\n${(app!.analysis as Analysis).real_problem}`,
+          answersBlock(app!),
+          app!.hiring_contact && `Hiring contact: ${app!.hiring_contact}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      };
+
+    case "referral":
+      return {
+        instructions: `Help the candidate get a referral at ${app!.company} for the ${app!.role} role.
+schools: the colleges / universities in the resume (short names people use on LinkedIn, e.g. "IIM Lucknow"), max 3. Empty if none.
+past_companies: the candidate's past and current employers from the resume, most recent first, max 4.
+teams: 2 or 3 team or function names at ${app!.company} where people who could refer them work (e.g. "Operations", "Supply").
+Then short LinkedIn messages (each under 90 words, first person, warm and specific, easy to say yes to):
+ask_alumni: to someone from the same college who works at ${app!.company} - mention the shared college, the exact role, one line of the strongest proof, and ask if they would be open to referring or a 10-minute chat. Use [Name] and [College] placeholders.
+ask_ex_colleague: to a former colleague now at ${app!.company} - reconnect naturally, then the ask. Use [Name] and [Company we worked at].
+ask_team_member: to someone in the relevant team they have never met - lead with genuine interest in their work, a one-line proof, a light ask (advice or referral). Use [Name].
+follow_up: a polite nudge 5 days later if there is no reply, under 50 words.
+Never beg, never over-flatter. ${TRUTH_RULE}`,
+        input: [candidateBlock(profile), jobBlock(app!)].join("\n\n"),
+      };
+
+    case "company_brief":
+      return {
+        instructions: `Brief the candidate on ${app!.company} before they apply for the ${app!.role} role. Use what you know about the company (and the job description). Be factual and say less rather than guess.
+summary: 2 sentences - what the company is and why this role exists there.
+what_they_do / business_model: plain English.
+stage: funding stage or listing status, and main investors or parent if known. "Not sure" if unknown.
+size: approximate employees and where they operate (India cities / countries).
+known_for: 2-4 things the company is known for.
+recent: up to 4 notable developments you know of (launches, funding, expansion, leadership change, layoffs), each with the approximate month/year. If you are not sure something is current, say "as of <year>". Empty if you know nothing reliable.
+culture: 2-4 signals about how it is to work there (pace, structure, what kind of people do well) - only from known patterns, clearly general.
+watch_outs: 1-3 honest things to check before joining (e.g. past layoffs, profitability, high attrition in such roles). Empty if none known.
+questions_to_ask: 3 sharp questions the candidate should ask in interviews, specific to this company and role.
+pay_note: one line on how this kind of company usually pays for this role in India (fixed vs variable, ESOPs), no invented exact numbers.
+confidence: how well you know this company - "high" (well known), "medium", or "low" (little known: keep the brief short and say so in summary).
+${CLEAN_RULE} Simple, clear English. Never use em dashes.`,
+        input: [jobBlock(app!), app!.location && `Location: ${app!.location}`].filter(Boolean).join("\n\n"),
+      };
+
+    case "career_map":
+      return {
+        instructions: `Map the candidate's realistic next roles from their resume and profile (India job market).
+summary: 2 sentences - where they stand today and the strongest direction.
+strengths: their 3-4 strongest, provable selling points (with numbers when the resume has them).
+roles: 4 or 5 roles they could credibly apply for now or within 6-12 months, best fit first. For each:
+- title: the job title recruiters use in India job posts;
+- fit: 0-100, honest (how ready they are today);
+- level: e.g. "Same level", "Step up", "Lateral move into a new field";
+- why: one or two lines tied to real evidence in the resume;
+- salary_band: typical fixed CTC range in India for this role at their experience, in LPA (e.g. "₹28-40 LPA"), and the city if it changes things;
+- gaps: up to 3 specific gaps to close for this role;
+- next_steps: up to 3 concrete actions (a certification, a project to highlight, a story to prepare, a kind of company to target);
+- search_terms: 2-3 short job-title keywords to search job sites with.
+Include at least one step-up role and, if it fits, one adjacent field. ${TRUTH_RULE}`,
+        input: [candidateBlock(profile), extra?.goal ? `=== WHAT THEY WANT NEXT ===\n${extra.goal}` : ""].filter(Boolean).join("\n\n"),
       };
 
     case "linkedin":
