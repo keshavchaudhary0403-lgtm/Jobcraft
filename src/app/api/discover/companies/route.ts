@@ -1,6 +1,6 @@
 import { currentUser } from "@/lib/current-user";
 import { createClient } from "@/lib/supabase/server";
-import { fetchBoard, parseBoard, slugGuesses, type Ats } from "@/lib/discover";
+import { SUGGESTED, fetchBoard, parseBoard, slugGuesses, type Ats } from "@/lib/discover";
 import { refreshWatch, type Watch } from "@/lib/discover-server";
 import type { Profile } from "@/lib/types";
 
@@ -11,11 +11,13 @@ export async function POST(req: Request) {
   const supabase = await createClient();
   const user = await currentUser(supabase);
   if (!user) return Response.json({ error: "Log in to Jobcraft first." }, { status: 401 });
-  const { input } = (await req.json().catch(() => ({}))) as { input?: string };
-  const text = String(input ?? "").trim().slice(0, 300);
+  const { input, suggested } = (await req.json().catch(() => ({}))) as { input?: string; suggested?: string };
+  // a suggestion chip: its known board and name
+  const sug = SUGGESTED.find((x) => x.slug === suggested);
+  const text = sug ? sug.name : String(input ?? "").trim().slice(0, 300);
   if (!text) return Response.json({ error: "Type a company name or paste its careers link." }, { status: 400 });
 
-  const parsed = parseBoard(text);
+  const parsed = sug ? { ats: sug.ats, slug: sug.slug } : parseBoard(text);
   const tries: { ats: Ats; slug: string }[] = parsed
     ? [parsed]
     : /^https?:\/\/|\.[a-z]{2,}\//i.test(text)
@@ -31,7 +33,7 @@ export async function POST(req: Request) {
   }
   if (!found) return Response.json({ error: `Couldn't find a public job board for "${text}". Paste the link of its careers page (Greenhouse, Lever or Ashby).` }, { status: 404 });
 
-  const name = (found.name || (parsed ? title(found.slug) : text)).slice(0, 80);
+  const name = (sug?.name || found.name || (parsed ? title(found.slug) : text)).slice(0, 80);
   const { data: w, error } = await supabase.from("watch_companies").upsert({ user_id: user.id, name, ats: found.ats, slug: found.slug }, { onConflict: "user_id,ats,slug" }).select("*").single<Watch>();
   if (error || !w) return Response.json({ error: /watch_companies/.test(error?.message ?? "") ? "Run migration 013 in Supabase first." : "Couldn't follow that company." }, { status: 500 });
   const { data: me } = await supabase.from("profiles").select("target_role, current_title, city").eq("id", user.id).single<Pick<Profile, "target_role" | "current_title" | "city">>();

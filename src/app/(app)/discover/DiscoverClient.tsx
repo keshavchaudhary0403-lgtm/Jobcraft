@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, ExternalLink, MapPin, Plus, Search, X } from "lucide-react";
 import { CompanyWordmark } from "@/components/CompanyWordmark";
 import { Spinner } from "@/components/client-ui";
-import { nearby } from "@/lib/discover";
+import { SUGGESTED, nearby } from "@/lib/discover";
 
 export type Followed = { id: string; name: string; ats: "greenhouse" | "lever" | "ashby"; slug: string; refreshed_at: string | null };
 export type Found = { id: string; watch_id: string; company: string; role: string; location: string | null; url: string; posted_at: string | null; first_seen: string; score: number; status: "new" | "dismissed" | "saved" };
@@ -23,7 +23,7 @@ const PAGE = 40;
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
  * ranked against your target role and city - free, no AI credit. Save the good ones to Jobcraft in one click.
  */
-export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, target, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; target: string | null; needsMigration: boolean }) {
+export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, city, target, needsMigration }: { followed: Followed[]; jobs: Found[]; city: string | null; target: string | null; needsMigration: "013" | "014" | null }) {
   const router = useRouter();
   const [followed, setFollowed] = useState(initialFollowed);
   const [jobs, setJobs] = useState(initialJobs);
@@ -59,15 +59,16 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function follow(e: React.FormEvent) {
-    e.preventDefault();
-    if (!input.trim()) return;
-    setAdding(true);
+  async function follow(e: React.FormEvent | null, suggested?: string) {
+    e?.preventDefault();
+    if (!suggested && !input.trim()) return;
+    if (suggested) setBusy(`s:${suggested}`); else setAdding(true);
     setMsg(null);
-    const r = await fetch("/api/discover/companies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input }) }).then((x) => x.json()).catch(() => ({ error: "Couldn't reach Jobcraft." }));
+    const r = await fetch("/api/discover/companies", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(suggested ? { suggested } : { input }) }).then((x) => x.json()).catch(() => ({ error: "Couldn't reach Jobcraft." }));
     setAdding(false);
+    setBusy(null);
     if (r.error) return setMsg({ tone: "bad", text: r.error });
-    setInput("");
+    if (!suggested) setInput("");
     setMsg({ tone: "good", text: `Following ${r.watch.name} - ${r.jobs} open job${r.jobs === 1 ? "" : "s"}.` });
     router.refresh();
   }
@@ -104,6 +105,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
       .sort((a, b) => (sort === "match" ? b.score - a.score : 0) || Date.parse(b.posted_at ?? b.first_seen) - Date.parse(a.posted_at ?? a.first_seen));
   }, [jobs, q, near, sort, only, showHidden, city]);
   const hidden = jobs.filter((j) => j.status === "dismissed").length;
+  const more = SUGGESTED.filter((c) => !followed.some((f) => f.slug === c.slug && f.ats === c.ats));
 
   return (
     <div className="space-y-5">
@@ -112,7 +114,7 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
         <p className="mt-2 text-[1rem] text-muted">New jobs from companies you follow, ranked for {target ? <b className="text-ink">{target}</b> : "you"} - free, no AI credit used.</p>
       </header>
 
-      {needsMigration && <div className="rounded-2xl bg-mustard-soft px-4 py-3 text-[0.9rem] text-mustard-ink">Run <b>supabase/013_apply_tools.sql</b> in Supabase to turn on Discover.</div>}
+      {needsMigration && <div className="rounded-2xl bg-mustard-soft px-4 py-3 text-[0.9rem] text-mustard-ink">Run <b>{needsMigration === "014" ? "supabase/014_discover_grants.sql" : "supabase/013_apply_tools.sql"}</b> in Supabase to turn on Discover.</div>}
 
       {/* Follow a company */}
       <section className="card fade-up p-5 sm:p-6">
@@ -135,7 +137,39 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
         ) : (
           <p className="mt-3 text-[0.86rem] text-muted">Follow the companies you&apos;d like to work at. Jobcraft reads their public job boards and shows every opening here, newest and best-fitting first.</p>
         )}
+        {followed.length > 0 && more.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <span className="mr-1 text-[0.8rem] font-semibold text-muted">More to follow</span>
+            {more.slice(0, 8).map((c) => (
+              <button key={c.slug} disabled={!!busy} onClick={() => follow(null, c.slug)} className="flex items-center gap-1 rounded-full border border-line bg-card px-3 py-1 text-[0.82rem] font-semibold text-ink transition hover:border-brand/40 hover:text-brand">
+                {busy === `s:${c.slug}` ? <Spinner size={12} /> : <Plus size={13} />} {c.name}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
+
+      {/* Before following anyone: suggested companies (public job boards with openings in India) */}
+      {!followed.length && !needsMigration && (
+        <section className="fade-up space-y-5">
+          {([["india", "Indian companies hiring now"], ["global", "Global companies hiring in India"]] as const).map(([g, title]) => (
+            <div key={g}>
+              <h2 className="mb-3 text-[1.25rem] font-bold">{title}</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {SUGGESTED.filter((c) => c.group === g).map((c) => (
+                  <div key={c.slug} className="card card-hover flex items-center justify-between gap-3 px-4 py-3.5">
+                    <span className="min-w-0"><CompanyWordmark name={c.name} jobUrl={null} height={24} iconSize={30} nameClass="truncate text-[0.95rem] font-bold text-ink" /></span>
+                    <button disabled={!!busy} onClick={() => follow(null, c.slug)} className="btn btn-ghost h-8 shrink-0 px-3 text-[0.8rem]" aria-label={`Follow ${c.name}`}>
+                      {busy === `s:${c.slug}` ? <Spinner size={13} /> : <Plus size={14} />} Follow
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <p className="text-[0.84rem] text-muted">These companies publish their openings on public job boards (Greenhouse, Lever, Ashby). Any company that does can be followed - type its name or paste its careers link above.</p>
+        </section>
+      )}
 
       {/* Jobs */}
       {followed.length > 0 && (

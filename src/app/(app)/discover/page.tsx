@@ -9,5 +9,5 @@ export default async function DiscoverPage() {
     supabase.from("watch_companies").select("id, name, ats, slug, refreshed_at").order("created_at", { ascending: true }),
     supabase.from("discovered_jobs").select("id, watch_id, company, role, location, url, posted_at, first_seen, score, status").neq("status", "saved").order("score", { ascending: false }).limit(2000),
   ]);
-  return <DiscoverClient followed={(watches ?? []) as Followed[]} jobs={(jobs ?? []) as Found[]} city={profile.city} target={profile.target_role} needsMigration={!!error} />;
+  return <DiscoverClient followed={(watches ?? []) as Followed[]} jobs={(jobs ?? []) as Found[]} city={profile.city} target={profile.target_role} needsMigration={error ? (error.code === "42501" ? "014" : error.code === "42P01" ? "013" : null) : null} />;
 }

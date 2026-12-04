@@ -152,3 +152,29 @@ export const nearby = (location: string, city?: string | null) => {
   const c = (city ?? "").toLowerCase().split(/[,(]/)[0].trim();
   return (c && loc.includes(c)) || /india|remote|anywhere|bengaluru|bangalore|gurgaon|gurugram|delhi|noida|mumbai|pune|hyderabad|chennai|kolkata|ahmedabad/.test(loc);
 };
+
+/** Companies with a public job board and openings in India (checked Dec 2026) - one-click suggestions on Discover. */
+export const SUGGESTED: { name: string; ats: Ats; slug: string; group: "india" | "global" }[] = [
+  { name: "Paytm", ats: "lever", slug: "paytm", group: "india" },
+  { name: "Meesho", ats: "lever", slug: "meesho", group: "india" },
+  { name: "CRED", ats: "lever", slug: "cred", group: "india" },
+  { name: "Razorpay", ats: "greenhouse", slug: "razorpaysoftwareprivatelimited", group: "india" },
+  { name: "Groww", ats: "greenhouse", slug: "groww", group: "india" },
+  { name: "Slice", ats: "greenhouse", slug: "slice", group: "india" },
+  { name: "InMobi", ats: "greenhouse", slug: "inmobi", group: "india" },
+  { name: "Glance", ats: "greenhouse", slug: "glance", group: "india" },
+  { name: "Sarvam AI", ats: "ashby", slug: "sarvam", group: "india" },
+  { name: "Atlan", ats: "ashby", slug: "atlan", group: "india" },
+  { name: "MindTickle", ats: "lever", slug: "mindtickle", group: "india" },
+  { name: "SpotDraft", ats: "ashby", slug: "spotdraft", group: "india" },
+  { name: "Druva", ats: "greenhouse", slug: "druva", group: "india" },
+  { name: "GitLab", ats: "greenhouse", slug: "gitlab", group: "global" },
+  { name: "Stripe", ats: "greenhouse", slug: "stripe", group: "global" },
+  { name: "Coinbase", ats: "greenhouse", slug: "coinbase", group: "global" },
+  { name: "Databricks", ats: "greenhouse", slug: "databricks", group: "global" },
+  { name: "Okta", ats: "greenhouse", slug: "okta", group: "global" },
+  { name: "Twilio", ats: "greenhouse", slug: "twilio", group: "global" },
+  { name: "MongoDB", ats: "greenhouse", slug: "mongodb", group: "global" },
+  { name: "Notion", ats: "ashby", slug: "notion", group: "global" },
+  { name: "Airbnb", ats: "greenhouse", slug: "airbnb", group: "global" },
+];

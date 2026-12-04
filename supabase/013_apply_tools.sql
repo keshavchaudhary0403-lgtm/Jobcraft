@@ -45,3 +45,5 @@ drop policy if exists "own watch companies" on public.watch_companies;
 create policy "own watch companies" on public.watch_companies for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 drop policy if exists "own discovered jobs" on public.discovered_jobs;
 create policy "own discovered jobs" on public.discovered_jobs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select, insert, update, delete on public.watch_companies to authenticated;
+grant select, insert, update, delete on public.discovered_jobs to authenticated;
