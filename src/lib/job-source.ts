@@ -17,6 +17,10 @@ const KNOWN: [RegExp, string, string, string, string][] = [
   [/(^|\.)lever\.co$/, "Lever", "#e6eef8", "#0a5aa8", "lever.co"],
   [/(^|\.)(myworkdayjobs|workday)\.com$/, "Workday", "#e6eef8", "#0a5aa8", "workday.com"],
   [/(^|\.)ashbyhq\.com$/, "Ashby", "#e6eef8", "#0a5aa8", "ashbyhq.com"],
+  [/(^|\.)smartrecruiters\.com$/, "SmartRecruiters", "#e6eef8", "#0a5aa8", "smartrecruiters.com"],
+  [/(^|\.)workable\.com$/, "Workable", "#e6eef8", "#0a5aa8", "workable.com"],
+  [/(^|\.)recruitee\.com$/, "Recruitee", "#e6eef8", "#0a5aa8", "recruitee.com"],
+  [/(^|\.)keka\.com$/, "Keka", "#e6eef8", "#0a5aa8", "keka.com"],
 ];
 
 export function jobSource(url?: string | null): JobSource {

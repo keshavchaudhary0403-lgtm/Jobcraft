@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Check, ExternalLink, Globe, MapPin, Plus, Search, SearchX, Sparkles, X } from "lucide-react";
 import { CompanyWordmark } from "@/components/CompanyWordmark";
+import { SourceIcon } from "@/components/SourceIcon";
+import { jobSource } from "@/lib/job-source";
 import { Spinner } from "@/components/client-ui";
 import { SUGGESTED, nearby } from "@/lib/discover";
 import { RoleSearch, type RoleSearchRow } from "./RoleSearch";
@@ -19,6 +21,13 @@ const ago = (d: string | null) => {
 };
 const match = (s: number) => (s >= 70 ? { label: "Strong match", cls: "bg-good-soft text-good" } : s >= 40 ? { label: "Possible", cls: "bg-ocean-soft text-ocean" } : { label: "Low match", cls: "bg-line-2 text-muted" });
 const PAGE = 40;
+// Jobs for you: column widths shared by the rows and their pinned header, so labels sit over the values
+const COLS = {
+  company: "hidden w-[130px] shrink-0 sm:block",
+  source: "hidden w-[130px] shrink-0 items-center gap-2 xl:flex",
+  match: "flex w-[112px] shrink-0",
+  actions: "flex w-[190px] shrink-0",
+};
 
 /**
  * Discover: follow companies (their public Greenhouse / Lever / Ashby boards) and see their open jobs,
@@ -332,13 +341,24 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
               </h2>
               {(hidden > 0 || showHidden) && <button onClick={() => { setShowHidden(!showHidden); setLimit(PAGE); }} className="text-[0.84rem] font-semibold text-brand hover:underline">{showHidden ? "Back to open jobs" : `Show ${hidden} hidden`}</button>}
             </div>
-            <ul className="card divide-y divide-line overflow-hidden">
+            {list.length > 0 && (
+              // column labels stay pinned while the list scrolls (same as the Jobs table)
+              <div className="sticky top-[68px] z-10 hidden items-center gap-x-4 rounded-t-[22px] border border-line bg-brand-soft px-5 py-3 text-[0.76rem] font-bold uppercase tracking-[0.12em] text-brand-ink shadow-[0_8px_16px_-14px_rgba(0,30,70,.35)] sm:flex lg:top-0">
+                <span className={COLS.company}>Company</span>
+                <span className="min-w-0 flex-1">Role</span>
+                <span className={COLS.source}>Source</span>
+                <span className={`${COLS.match} justify-center`}>Match</span>
+                <span className={COLS.actions} />
+              </div>
+            )}
+            <ul className={`card divide-y divide-line overflow-hidden ${list.length ? "sm:rounded-t-none sm:border-t-0" : ""}`}>
               {list.slice(0, limit).map((j) => {
                 const m = match(j.score);
+                const src = jobSource(j.url);
                 const appId = saved[j.id];
                 return (
                   <li key={j.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                    <span className="hidden w-[130px] shrink-0 sm:block"><CompanyWordmark name={j.company} jobUrl={null} height={22} iconSize={28} nameClass="truncate text-[0.9rem] font-bold text-ink" /></span>
+                    <span className={COLS.company}><CompanyWordmark name={j.company} jobUrl={null} height={22} iconSize={28} nameClass="truncate text-[0.9rem] font-bold text-ink" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-display text-[1rem] font-bold text-ink" title={j.role}>{j.role}</span>
                       <span className="flex min-w-0 items-center gap-1.5 text-[0.82rem] text-muted">
@@ -347,8 +367,12 @@ export function DiscoverClient({ followed: initialFollowed, jobs: initialJobs, c
                         {j.posted_at && <span className="shrink-0" suppressHydrationWarning>· {ago(j.posted_at)}</span>}
                       </span>
                     </span>
-                    <span className={`chip shrink-0 ${m.cls}`} data-tip={`Match ${j.score}/100: how much of the role you want is in this job title (and whether you can work there)`}>{m.label}</span>
-                    <span className="flex shrink-0 items-center gap-2">
+                    <span className={COLS.source} title={src.host || undefined}>
+                      <SourceIcon src={src} size={20} />
+                      <span className="truncate text-[0.84rem] font-semibold text-ink">{src.name}</span>
+                    </span>
+                    <span className={`${COLS.match} justify-center`}><span className={`chip ${m.cls}`} data-tip={`Match ${j.score}/100: how much of the role you want is in this job title (and whether you can work there)`}>{m.label}</span></span>
+                    <span className={`${COLS.actions} items-center justify-end gap-2`}>
                       {appId ? (
                         <Link href={`/jobs/${appId}`} className="btn btn-ghost btn-sm text-good"><Check size={14} /> Saved · Open <ArrowRight size={13} /></Link>
                       ) : showHidden ? (
