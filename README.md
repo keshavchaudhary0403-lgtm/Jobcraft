@@ -99,7 +99,8 @@ src/app/(app)/…                pages
 ## Discover
 Discover opens the right search on LinkedIn, Naukri, Indeed, Glassdoor, Foundit and Google Jobs for the user's roles
 (filtered by city and "posted in the last 24 hours / week"); jobs are saved from there with the extension. Jobcraft
-doesn't rebuild job boards. "Search the web" is an on-click AI search (uses AI credit).
+doesn't rebuild job boards, and Discover uses no AI.
 
 The old company crawler, careers-page AI scanner, Mac catch-up and company watchlist were removed in Dec 2026
 (7,000+ jobs read, none saved). Run `supabase/019_remove_job_catalog.sql` to drop their tables.
+"Search the web" (an on-click AI role search) was removed too - run `supabase/020_remove_role_search.sql`.

@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Clock, Globe, MapPin, Puzzle, Rocket, Search } from "lucide-react";
+import { ArrowUpRight, Clock, MapPin, Puzzle, Search } from "lucide-react";
 import { SourceIcon } from "@/components/SourceIcon";
 import { jobSource } from "@/lib/job-source";
-import { RoleSearch, type RoleSearchRow } from "./RoleSearch";
 
 type Fresh = "1" | "7" | "any";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -49,40 +48,24 @@ const FRESH: [Fresh, string][] = [["1", "Past 24 hours"], ["7", "Past week"], ["
 
 /**
  * Discover: pick a role and open that search on LinkedIn, Naukri, Indeed and more - save jobs from there with the
- * Jobcraft extension. Or let Jobcraft search the whole web for it (uses AI credit).
+ * Jobcraft extension. No AI, no cost.
  */
-export function DiscoverClient({ roles, initialRole, city: profileCity, recent }: { roles: string[]; initialRole: string; city: string | null; recent: RoleSearchRow[] }) {
-  const [tab, setTab] = useState<"find" | "web">("find");
+export function DiscoverClient({ roles, initialRole, city: profileCity }: { roles: string[]; initialRole: string; city: string | null }) {
   const [role, setRole] = useState(initialRole);
   const [city, setCity] = useState(profileCity?.split(/[,(]/)[0].trim() ?? "");
   const [fresh, setFresh] = useState<Fresh>("1");
   const q = role.trim();
 
-  const TABS = [
-    { key: "find" as const, label: "Find jobs", icon: Rocket },
-    { key: "web" as const, label: "Search the web", icon: Globe },
-  ];
   const railTitle = "mb-2 text-[0.72rem] font-bold uppercase tracking-[0.12em] text-muted";
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4 pt-2 fade-up">
-        <div>
-          <h1 className="text-[2.6rem] font-bold leading-none">Discover<span className="text-clay">.</span></h1>
-          <p className="mt-2 text-[1rem] text-muted">Open the right search on every job site, in one click.</p>
-        </div>
-        <nav className="flex gap-1 rounded-full border border-line bg-card p-1" aria-label="Discover sections">
-          {TABS.map((t) => (
-            <button key={t.key} onClick={() => setTab(t.key)} aria-current={tab === t.key} className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[0.88rem] font-semibold transition ${tab === t.key ? "bg-side text-cream" : "text-ink hover:bg-line-2"}`}>
-              <t.icon size={15} /> {t.label}
-            </button>
-          ))}
-        </nav>
+      <header className="pt-2 fade-up">
+        <h1 className="text-[2.6rem] font-bold leading-none">Discover<span className="text-clay">.</span></h1>
+        <p className="mt-2 text-[1rem] text-muted">Open the right search on every job site, in one click.</p>
       </header>
 
-      {tab === "web" && <RoleSearch roles={roles} city={profileCity} recent={recent} />}
-
-      {tab === "find" && (
+      {(
         <div className="grid items-start gap-5 fade-up lg:grid-cols-[300px_minmax(0,1fr)]">
           {/* What to search */}
           <aside className="card space-y-5 p-4 lg:sticky lg:top-4">

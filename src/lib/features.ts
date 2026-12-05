@@ -12,7 +12,6 @@ export const FEATURES = {
   referral: { label: "Referral finder", desc: "Who to ask for a referral, and the messages to send", per: "hour", window: 3600, def: 10 },
   career_map: { label: "Career map", desc: "Roles that fit, readiness, pay bands and next steps", per: "hour", window: 3600, def: 5 },
   company_brief: { label: "Company brief", desc: "Researches the company on the live web (about ₹20 each)", per: "day", window: 86400, def: 5 },
-  role_search: { label: "Role search", desc: "Searches the web for open jobs for a role (about ₹9 each)", per: "day", window: 86400, def: 5 },
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;
@@ -24,7 +23,7 @@ export function cleanLimits(input: unknown): FeatureLimits | null {
   if (!input || typeof input !== "object") return null;
   const out: FeatureLimits = {};
   for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
-    if (!(k in FEATURES)) return null;
+    if (!(k in FEATURES)) continue; // a feature that no longer exists (e.g. an old "role_search" limit) is dropped
     if (v === null || v === undefined || v === "") continue;
     const n = Number(v);
     if (!Number.isInteger(n) || n < 0 || n > 10000) return null;
