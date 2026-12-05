@@ -38,9 +38,16 @@ async function searchDomain(company: string): Promise<string | null> {
     const list = (await res.json()) as { name?: string | null; domain?: string; claimed?: boolean; verified?: boolean; qualityScore?: number; _score?: number }[];
     // Best-ranked result with exactly this name - and only if Brandfetch trusts it (claimed / verified / high quality).
     // That rejects look-alikes such as curefit.jp (unclaimed, 0.5) for India's Curefit.
-    const top = list.filter((x) => x.domain && x.name && norm(x.name) === want).sort((x, y) => (y._score ?? 0) - (x._score ?? 0))[0];
+    const same = list.filter((x) => x.domain && x.name && norm(x.name) === want).sort((x, y) => (y._score ?? 0) - (x._score ?? 0));
+    const top = same[0];
     if (!top) return null;
-    return top.claimed || top.verified || (top.qualityScore ?? 0) >= 0.75 ? top.domain! : null;
+    if (!(top.claimed || top.verified || (top.qualityScore ?? 0) >= 0.75)) return null;
+    // Several different brands with this exact name ("Blitz": blitznocode.com, blitznow.in, weeklyblitz.net) - only
+    // trust the top one if it clearly stands out (Airbnb 0.96 vs its look-alikes 0.75); otherwise it's a guess.
+    const q = top.qualityScore ?? 0;
+    const rival = Math.max(0, ...same.slice(1).map((x) => x.qualityScore ?? 0));
+    if (same.length > 1 && !top.claimed && q < 0.85 && q - rival < 0.15) return null;
+    return top.domain!;
   } catch {
     return null;
   }
