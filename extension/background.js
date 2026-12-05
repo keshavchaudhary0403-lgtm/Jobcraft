@@ -47,22 +47,14 @@ async function markApplied(msg) {
   if (data.marked) {
     chrome.action.setBadgeBackgroundColor({ color: "#1f9d61" });
     chrome.action.setBadgeText({ text: "✓" });
-    setTimeout(refreshBadge, 8000);
+    setTimeout(clearBadge, 8000); // a quick tick, then a clean icon
   }
 }
 
-/* ---------- Follow-ups due: a count on the Jobcraft icon ---------- */
-async function refreshBadge() {
-  let n = 0;
-  try {
-    const res = await fetch(`${API}/api/jobs/followups`, { credentials: "include" });
-    if (res.ok) n = (await res.json()).count || 0;
-  } catch {}
-  chrome.action.setBadgeBackgroundColor({ color: "#ff6700" });
-  chrome.action.setBadgeText({ text: n ? String(n) : "" });
-  chrome.action.setTitle({ title: n ? `Jobcraft - ${n} follow-up${n > 1 ? "s" : ""} due` : "Open Jobcraft" });
+/* No lasting badge on the icon (follow-ups are on Jobcraft's Home page) - clear any old count. */
+function clearBadge() {
+  chrome.action.setBadgeText({ text: "" });
+  chrome.action.setTitle({ title: "Open Jobcraft" });
 }
-chrome.alarms.create("jobcraft-followups", { periodInMinutes: 180 });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === "jobcraft-followups") refreshBadge(); });
-chrome.runtime.onStartup.addListener(refreshBadge);
-chrome.runtime.onInstalled.addListener(refreshBadge);
+chrome.runtime.onStartup.addListener(clearBadge);
+chrome.runtime.onInstalled.addListener(clearBadge);
