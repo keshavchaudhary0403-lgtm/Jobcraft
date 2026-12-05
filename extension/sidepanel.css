@@ -142,3 +142,5 @@ button.person { width: 100%; border: 0; text-align: left; cursor: pointer; font:
 .people.tight .person-ico { background: #fff4ea; color: var(--clay); }
 #outreach .out-go svg { color: var(--clay); }
 .people.tight .person > svg { color: var(--clay); opacity: .85; }
+/* company name in the referral title: a soft orange tag */
+.co-name { display: inline-block; padding: 1px 9px; margin-left: 2px; border-radius: 999px; background: #fff4ea; color: var(--clay-ink); font-weight: 700; }

@@ -123,7 +123,7 @@ function referLinks(job) {
     ...(network?.past || []).filter((p) => coName(p).toLowerCase() !== co.toLowerCase()).map((p) => ({ icon: ICON.bag, label: `Ex-${first(p)} colleagues`, sub: "Worked where you did", href: people(`${first(p)} ${co}`) })),
     { icon: ICON.badge, label: "Recruiters and HR", sub: "Talent acquisition", href: people(`${co} recruiter talent acquisition`) },
   ];
-  return `<div class="desc-head"><b>Get a referral at ${esc(co)}</b><span class="pill info">LinkedIn</span></div>
+  return `<div class="desc-head"><b>Get a referral at <span class="co-name">${esc(co)}</span></b><span class="pill info">LinkedIn</span></div>
     <div class="people tight">${rows.map((r) => `<a class="person" href="${esc(r.href)}" target="_blank" rel="noreferrer"><span class="person-ico">${r.icon}</span><span class="person-text"><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></span>${ICON.ext}</a>`).join("")}</div>
     ${network && !network.schools?.length && !network.past?.length ? `<div class="muted" style="margin-top:8px;font-size:12px">Run "Find referrers" on any job in Jobcraft once to add your college and ex-colleague searches here.</div>` : ""}`;
 }
