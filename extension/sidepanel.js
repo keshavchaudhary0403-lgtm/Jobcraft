@@ -98,6 +98,31 @@ function howTo() {
   return `<ol class="steps"><li><span>1</span>Open a job on LinkedIn, Naukri, Indeed or any job site</li><li><span>2</span>Check the details here</li><li><span>3</span>Send it - then click Analyse job in Jobcraft</li></ol>`;
 }
 
+/** Job stages as the panel says them ("Already applied"). */
+const STAGE = { applied: "applied", interviewing: "interviewing", offer: "offered", rejected: "rejected", withdrawn: "withdrawn" };
+
+/* ---------- Referral: one-click LinkedIn searches for people who could refer you at this company ---------- */
+/** The user's colleges and past employers (from their latest referral finder in Jobcraft); filled by checkSaved. */
+let network = null;
+const people = (q, net) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(q)}${net ? `&network=${encodeURIComponent('["F","S"]')}` : ""}`;
+/** "Stanza Living Pvt. Ltd. (Delhi)" -> "Stanza Living" (what LinkedIn calls the company). */
+const coName = (c) => String(c || "").replace(/\(.*?\)/g, "").replace(/\b(pvt|private|ltd|limited|llp|inc|india)\b\.?/gi, "").replace(/[,.\s]+$/, "").replace(/\s{2,}/g, " ").trim();
+
+function referLinks(job) {
+  const co = coName(job.company);
+  if (!co) return "";
+  const first = (s) => String(s).split(",")[0].trim();
+  const rows = [
+    { label: `Your connections at ${co}`, sub: "1st and 2nd degree", href: people(co, true) },
+    ...(network?.schools || []).map((s) => ({ label: `${first(s)} alumni at ${co}`, sub: "Same college", href: people(`${first(s)} ${co}`) })),
+    ...(network?.past || []).filter((p) => coName(p).toLowerCase() !== co.toLowerCase()).map((p) => ({ label: `Ex-${first(p)} at ${co}`, sub: "Worked where you did", href: people(`${first(p)} ${co}`) })),
+    { label: `Recruiters at ${co}`, sub: "Talent acquisition / HR", href: people(`${co} recruiter talent acquisition`) },
+  ];
+  return `<div class="desc-head"><b>Get a referral at ${esc(co)}</b><span class="pill info">LinkedIn</span></div>
+    <div class="people">${rows.map((r) => `<a class="person" href="${esc(r.href)}" target="_blank" rel="noreferrer"><span class="person-ico">${ICON.person}</span><span class="person-text"><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></span>${ICON.ext}</a>`).join("")}</div>
+    ${network && !network.schools?.length && !network.past?.length ? `<div class="muted" style="margin-top:8px;font-size:12px">Run "Find referrers" on any job in Jobcraft once to add your college and ex-colleague searches here.</div>` : ""}`;
+}
+
 function render(job) {
   if (!job || (!job.jd && !job.role)) {
     empty(ICON.doc, "No job on this page", "Open a single job's page. Or highlight the job description, then press recheck below.", job?.isForm ? "" : howTo());
@@ -126,6 +151,7 @@ function render(job) {
     </div>
     ${job.closed ? `<div class="note warn"><b>This listing is closed.</b>&nbsp;The company no longer takes applications for it.</div>` : ""}
     ${team}
+    ${job.company ? `<div class="card" id="refer">${referLinks(job)}</div>` : ""}
     ${job.jd ? `<div class="card"><div class="desc-head"><b>Job description</b><span class="pill info">${job.words} words</span></div><div class="desc">${esc(job.jd).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>").replace(/\*\*/g, "")}</div></div>` : ""}
     ${how}
     ${job.waiting && job.words < 30 ? `<div class="note warn">LinkedIn is still loading this job. Press Recheck in a moment.</div>` : job.words < 30 ? `<div class="note warn">Can't find the description? Highlight it on the page, then press Recheck.</div>` : ""}
@@ -155,10 +181,14 @@ function renderActions(job) {
   let html;
   if (r?.kind === "saved") {
     html = strip("good", ICON.tick, "Saved to Jobcraft", "No AI has run - analyse it when you're ready.") + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
+  } else if (r?.kind === "exists" && r.by === "link" && r.status && r.status !== "saved") {
+    // already past "Saved": say so loudly, so the same job isn't applied to twice
+    const at = r.status_at ? ` · ${new Date(r.status_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "";
+    html = strip(r.status === "rejected" || r.status === "withdrawn" ? "warn" : "good", ICON.tick, `Already ${STAGE[r.status] || r.status}${at}`, `You're tracking this job in Jobcraft${when ? ` (saved ${when})` : ""}.`) + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
   } else if (r?.kind === "exists" && r.by === "link") {
     html = strip("info", ICON.tick, "Already in your Jobcraft", `${when ? `Saved ${when} · ` : ""}${r.analysed ? "analysed" : "not analysed yet"}`) + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
   } else if (r?.kind === "exists") {
-    html = strip("warn", ICON.copy, "Similar job already saved", `${esc(r.role)} at ${esc(r.company)}${r.location ? ` in ${esc(r.location)}` : ""} - same company, role${r.location ? " and city" : ""}.`) +
+    html = strip("warn", ICON.copy, r.status && r.status !== "saved" ? `Similar job already ${STAGE[r.status] || r.status}` : "Similar job already saved", `${esc(r.role)} at ${esc(r.company)}${r.location ? ` in ${esc(r.location)}` : ""} - same company, role${r.location ? " and city" : ""}.`) +
       `<div class="row three">${recheckIcon()}${openBtn("Open saved job")}<button class="btn btn-outline" id="send" data-force="1">Save anyway</button></div>`;
   } else {
     html = `<div class="row">${recheck()}<button class="btn btn-clay" id="send" ${job.words < 30 ? "disabled" : ""}>Save job ${ICON.arrow}</button></div>`;
@@ -175,7 +205,8 @@ async function checkSaved(job) {
   try {
     const res = await fetch(`${BASE}/api/jobs/check`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: job.url, company: job.company, role: job.role, location: job.location }) });
     if (!res.ok) return;
-    const { match } = await res.json();
+    const { match, network: net } = await res.json();
+    if (net) { network = net; const box = document.getElementById("refer"); if (box && current.job) box.innerHTML = referLinks(current.job); }
     if (match) { known.set(url, { kind: "exists", ...match }); reportClosed(job, match); }
     if (current.url === url && current.job) renderActions(current.job);
   } catch {}
