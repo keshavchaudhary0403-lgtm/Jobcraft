@@ -412,7 +412,7 @@ Short phrases, not paragraphs. ${CLEAN_RULE} Never use em dashes.`,
 Write to the candidate as "you" (never their name, never "he/she/they"). Keep every item short - it's shown on cards, not read as a report.
 summary: ONE sentence, under 25 words - where you stand and the strongest direction.
 strengths: 3-4 proof points, each under 9 words, number first when the resume has one (e.g. "₹24 Cr revenue across 4 cities").
-roles: 4 or 5 roles they could credibly apply for now or within 6-12 months, best fit first. For each:
+roles: 7 or 8 roles they could credibly apply for now or within 6-12 months, best fit first - a spread: 3-4 at their level (different titles recruiters use for what they do), 2 step-ups, 1-2 in an adjacent field, and 1 stretch (fit under 55). Each role a genuinely different job, not the same title reworded. For each:
 - title: the job title recruiters use in India job posts;
 - fit: 0-100, honest (how ready they are today);
 - level: 2-3 words, e.g. "Same level", "Step up", "Adjacent field";
@@ -421,7 +421,7 @@ roles: 4 or 5 roles they could credibly apply for now or within 6-12 months, bes
 - gaps: up to 3 specific gaps, each under 12 words;
 - next_steps: up to 3 concrete actions, each under 14 words (a certification, a project to highlight, a story to prepare, a kind of company to target);
 - search_terms: 2-3 short job-title keywords to search job sites with.
-Include at least one step-up role and, if it fits, one adjacent field. ${TRUTH_RULE}`,
+${TRUTH_RULE}`,
         input: [candidateBlock(profile), extra?.goal ? `=== WHAT THEY WANT NEXT ===\n${extra.goal}` : ""].filter(Boolean).join("\n\n"),
       };
 
