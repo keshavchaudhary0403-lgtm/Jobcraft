@@ -95,7 +95,7 @@ export async function MyAiUsage({ profile }: { profile: Profile }) {
       {/* Spend: by day and by feature */}
       <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel title="Daily AI spend" sub={`${monthName} · India time`} icon={<TrendingUp size={15} />}>
-          <DailyBars days={days} />
+          <DailyBars days={days} height="13rem" />
         </Panel>
         <Panel title="Where it goes" sub="Your spend by feature this month" icon={<IndianRupee size={15} />}>
           {features.length === 0 ? (

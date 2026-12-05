@@ -148,7 +148,8 @@ export function AdminUsers({ meId }: { meId: string }) {
     return t ? users.filter((u) => [u.full_name, u.email, u.phone].some((v) => v?.toLowerCase().includes(t))) : users;
   }, [users, q]);
 
-  const limitOf = (u: U) => u.monthly_limit_inr ?? settings?.default_monthly_limit_inr ?? null;
+  // demo AI costs nothing, so a demo person has no limit (shown as "free")
+  const limitOf = (u: U) => (u.ai_mode === "demo" ? null : u.monthly_limit_inr ?? settings?.default_monthly_limit_inr ?? null);
   const model = settings ? AI_MODELS[settings.ai_model as keyof typeof AI_MODELS] : null;
   const budget = settings?.total_monthly_limit_inr ?? null;
   const open = users.find((u) => u.id === openId) ?? null;
@@ -175,18 +176,18 @@ export function AdminUsers({ meId }: { meId: string }) {
 
       <div className="mt-6 space-y-5">
         {/* Chapters */}
-        <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 fade-up">
+        <nav className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 fade-up">
           {SECTIONS.map(({ key, label, icon: Icon }) => {
             const on = section === key;
             return (
               <button
                 key={key}
                 onClick={() => setSection(key)}
-                className={`flex items-center gap-3 rounded-[20px] border-[1.5px] px-4 py-3.5 text-left transition ${on ? "border-side bg-side text-cream" : "border-line bg-card hover:border-brand/40"}`}
+                className={`flex min-w-0 items-center gap-3 rounded-[20px] border-[1.5px] px-4 py-3.5 text-left transition lg:gap-2.5 lg:px-3 ${on ? "border-side bg-side text-cream" : "border-line bg-card hover:border-brand/40"}`}
               >
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${on ? "bg-cream text-side" : "bg-line-2 text-muted"}`}><Icon size={16} /></span>
                 <span className="min-w-0">
-                  <span className="block font-display text-[1.05rem] font-bold leading-tight">{label}</span>
+                  <span className="block truncate font-display text-[1.05rem] font-bold leading-tight lg:text-[0.98rem]">{label}</span>
                   <span className={`block truncate text-[0.78rem] ${on ? "text-cream/85" : "text-muted"}`}>{chapterSub[key]}</span>
                 </span>
               </button>
@@ -235,7 +236,7 @@ export function AdminUsers({ meId }: { meId: string }) {
                           <div className="flex items-center gap-1.5 truncate font-display text-[1.1rem] font-bold leading-tight">{nameOf(u)}{u.is_admin && <Shield size={14} className="shrink-0 text-brand" aria-label="Admin" />}</div>
                           <div className="truncate text-[0.8rem] text-muted">{[u.phone && `+${u.phone}`, u.email].filter(Boolean).join(" · ") || "-"}</div>
                         </div>
-                        <SpendRing pct={limit != null ? pct : null} />
+                        <SpendRing pct={limit != null ? pct : null} free={u.ai_mode === "demo"} />
                       </div>
                       <div className="mt-4 flex flex-wrap gap-1.5">
                         <span className={`chip ${MODE_CLS[u.ai_mode]}`}>{AI_MODES.find((m) => m.value === u.ai_mode)?.label}</span>
@@ -246,7 +247,7 @@ export function AdminUsers({ meId }: { meId: string }) {
                       </div>
                       <div className="mt-auto flex items-baseline justify-between border-t border-line pt-3 mt-4 text-[0.86rem]">
                         <span className="text-muted">This month</span>
-                        <span className="tabular-nums"><b className="font-display text-[1.05rem]">{rupees(u.spent_inr)}</b> <span className="text-muted">/ {limit != null ? rupees(limit) : "no limit"}</span></span>
+                        <span className="tabular-nums"><b className="font-display text-[1.05rem]">{rupees(u.spent_inr)}</b> <span className="text-muted">/ {limit != null ? rupees(limit) : u.ai_mode === "demo" ? "free" : "no limit"}</span></span>
                       </div>
                     </button>
                   );
@@ -347,25 +348,32 @@ export function AdminUsers({ meId }: { meId: string }) {
             <div className="space-y-5 fade-up">
               <div>
                 <h2 className="text-[1.45rem] font-bold leading-none">Default feature limits</h2>
-                <p className="mt-1.5 text-[0.9rem] text-muted">Applies to everyone unless set per person. Leave blank for the default, 0 turns it off.</p>
+                <p className="mt-1.5 text-[0.9rem] text-muted">Applies to everyone unless set per person. Switch a feature off to block it; leave the number blank for the default.</p>
               </div>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {FEATURE_KEYS.map((f) => (
-                  <div key={f} className="card flex flex-col p-5">
-                    <div className="font-display text-[1.1rem] font-bold leading-tight">{FEATURES[f].label}</div>
-                    <div className="mt-1 flex-1 text-[0.84rem] leading-snug text-muted">{FEATURES[f].desc}</div>
-                    <div className="mt-4 flex items-center gap-2">
-                      <SaveableNumber
-                        size="sm"
-                        prefix=""
-                        value={settings.feature_limits?.[f] ?? null}
-                        placeholder={String(FEATURES[f].def)}
-                        onSave={(v) => saveSettings({ feature_limits: { ...settings.feature_limits, [f]: v ?? undefined } as FeatureLimits })}
-                      />
-                      <span className="text-[0.84rem] text-muted">per {FEATURES[f].per}</span>
+                {FEATURE_KEYS.map((f) => {
+                  const v = settings.feature_limits?.[f];
+                  const off = v === 0;
+                  const setLimit = (n: number | null | undefined) => saveSettings({ feature_limits: { ...settings.feature_limits, [f]: n ?? undefined } as FeatureLimits });
+                  return (
+                    <div key={f} className={`card flex flex-col p-5 transition ${off ? "bg-line-2/50" : ""}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className={`font-display text-[1.1rem] font-bold leading-tight ${off ? "text-muted" : ""}`}>{FEATURES[f].label}</div>
+                        <Switch on={!off} onChange={(on) => setLimit(on ? null : 0)} title={off ? "Turn on for everyone" : "Turn off for everyone"} />
+                      </div>
+                      <div className="mt-1 flex-1 text-[0.84rem] leading-snug text-muted">{FEATURES[f].desc}</div>
+                      {off ? (
+                        <div className="mt-4 flex h-8 items-center text-[0.84rem] font-semibold text-bad">Off for everyone without their own setting</div>
+                      ) : (
+                        <div className="mt-4 flex items-center gap-2">
+                          <SaveableNumber size="sm" prefix="" value={v ?? null} placeholder={String(FEATURES[f].def)} onSave={(n) => setLimit(n === 0 ? 0 : n)} />
+                          <span className="text-[0.84rem] text-muted">per {FEATURES[f].per}</span>
+                          <span className={`ml-auto rounded-full px-2 py-0.5 text-[0.72rem] font-semibold ${v == null ? "bg-line-2 text-muted" : "bg-brand-soft text-brand"}`}>{v == null ? "Default" : "Set by you"}</span>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <section className="card grid gap-5 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
                 <div>
@@ -571,6 +579,11 @@ function PersonDrawer({ u, me, settings, onClose, onSave, ask }: { u: U; me: boo
             </Row>
           </Block>
 
+          {d.ai_mode === "demo" ? (
+            <Block title="Monthly spending" sub="Demo AI gives sample answers, so it never spends anything.">
+              <p className="text-[0.88rem] font-semibold text-good">Free · no limit needed</p>
+            </Block>
+          ) : (
           <Block title="Monthly spending" sub={`Blank = default (${defMonthly != null ? rupees(defMonthly) : "no limit"}). 0 = no AI spend.`}>
             <div className="flex items-center gap-3">
               <div className="relative w-36">
@@ -580,6 +593,7 @@ function PersonDrawer({ u, me, settings, onClose, onSave, ask }: { u: U; me: boo
               <span className="text-[0.88rem] text-muted">Spent <b className="font-semibold text-ink">{rupees(u.spent_inr)}</b> this month</span>
             </div>
           </Block>
+          )}
 
           <Block title="Feature limits" sub="Default follows Features & limits. Off blocks the feature for this person.">
             <div className="-mx-1 divide-y divide-line">
@@ -651,12 +665,12 @@ function PersonDrawer({ u, me, settings, onClose, onSave, ask }: { u: U; me: boo
   );
 }
 
-function SpendRing({ pct }: { pct: number | null }) {
+function SpendRing({ pct, free }: { pct: number | null; free?: boolean }) {
   const v = pct ?? 0;
   const color = v >= 90 ? "var(--color-bad)" : v >= 70 ? "var(--color-mid)" : "var(--brand)";
   return (
     <div className="w-16 shrink-0 text-right">
-      <div className="text-[0.9rem] font-bold tabular-nums">{pct == null ? "No limit" : `${Math.round(v)}%`}</div>
+      <div className="text-[0.9rem] font-bold tabular-nums">{free ? <span className="text-good">Free</span> : pct == null ? "No limit" : `${Math.round(v)}%`}</div>
       {pct != null && <Meter value={v / 100} color={color} className="mt-1" height={5} />}
     </div>
   );
@@ -752,9 +766,10 @@ function Switch({ on, onChange, disabled, title }: { on: boolean; onChange: (v: 
       data-tip={title}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-brand" : "bg-line"}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-brand" : "bg-line"}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      {/* the knob moves in the same units as the track, so it always sits inside it */}
+      <span className={`block h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.2)] transition-transform ${on ? "translate-x-5" : "translate-x-0"}`} />
     </button>
   );
 }
@@ -894,7 +909,7 @@ function AdminOverview({
       <Panel title="People and their limits" sub="Spend this month against each person's limit" icon={<Users size={15} />} bodyClass="grid divide-y divide-line md:grid-cols-2 md:divide-y-0">
           {people.slice(0, 6).map(({ u, limit }) => {
             const pct = limit ? Math.min(100, (u.spent_inr / limit) * 100) : 0;
-            const level = !limit ? "No limit" : pct >= 90 ? "Almost out" : pct >= 70 ? "Getting close" : "Fine";
+            const level = u.ai_mode === "demo" ? "Free" : !limit ? "No limit" : pct >= 90 ? "Almost out" : pct >= 70 ? "Getting close" : "Fine";
             return (
               <button key={u.id} onClick={() => onPerson(u.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-line-2/60">
                 <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full avatar-warm text-[0.8rem] font-bold">{initials(nameOf(u))}</div>
@@ -903,6 +918,7 @@ function AdminOverview({
                     <span className="truncate font-medium">{nameOf(u)}</span>
                     <span className="shrink-0 tabular-nums text-muted">{rupees(u.spent_inr)}{limit != null && <> / {rupees(limit)}</>}</span>
                   </div>
+                  {limit == null && <div className={`mt-1 text-[0.78rem] ${u.ai_mode === "demo" ? "text-good" : "text-muted"}`}>{u.ai_mode === "demo" ? "Free · demo answers" : "No limit"}</div>}
                   {limit != null && (
                     <div className="mt-1.5 flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line-2">

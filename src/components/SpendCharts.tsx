@@ -5,7 +5,7 @@ import { useState } from "react";
 const rupees = (n: number) => `₹${n < 10 ? n.toFixed(2) : Math.round(n).toLocaleString("en-IN")}`;
 
 /** Spend charts shared by the admin panel and each person's AI usage page. */
-export function DailyBars({ days }: { days: { d: number; key: string; v: number; future: boolean }[] }) {
+export function DailyBars({ days, height = "19rem" }: { days: { d: number; key: string; v: number; future: boolean }[]; height?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(...days.map((x) => x.v), 0);
   const top = max > 0 ? niceCeil(max) : 1;
@@ -24,10 +24,10 @@ export function DailyBars({ days }: { days: { d: number; key: string; v: number;
         )}
       </div>
       <div className="flex gap-2">
-        <div className="flex h-[19rem] w-11 shrink-0 flex-col justify-between text-right text-[0.78rem] tabular-nums text-faint">
+        <div className="flex w-11 shrink-0 flex-col justify-between text-right text-[0.78rem] tabular-nums text-faint" style={{ height }}>
           {ticks.map((t) => <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">{rupees(t)}</span>)}
         </div>
-        <div className="relative h-[19rem] flex-1">
+        <div className="relative flex-1" style={{ height }}>
           {ticks.map((t, i) => (
             <div key={t} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-line" style={{ top: `${(i / (ticks.length - 1)) * 100}%` }} />
           ))}
