@@ -168,7 +168,7 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
             <div className="card mt-3 divide-y divide-line overflow-hidden p-0">
               {[
                 { href: "/career", label: "Career map", sub: "Roles that fit you next", icon: MapIcon, tone: 3 },
-                { href: "/discover", label: "Discover", sub: "New jobs at companies you follow", icon: Compass, tone: 2 },
+                { href: "/discover", label: "Discover", sub: "Search every job site in one click", icon: Compass, tone: 2 },
                 { href: "/linkedin", label: "LinkedIn", sub: "Headline, About and skills", icon: LinkedInIcon, tone: 1 },
                 { href: "/profile", label: "My profile", sub: "Details and resume", icon: UserRound, tone: 0 },
                 { href: "/usage", label: "AI usage", sub: "What your AI use costs this month", icon: Gauge, tone: 2 },
