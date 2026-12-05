@@ -409,16 +409,17 @@ Short phrases, not paragraphs. ${CLEAN_RULE} Never use em dashes.`,
     case "career_map":
       return {
         instructions: `Map the candidate's realistic next roles from their resume and profile (India job market).
-summary: 2 sentences - where they stand today and the strongest direction.
-strengths: their 3-4 strongest, provable selling points (with numbers when the resume has them).
+Write to the candidate as "you" (never their name, never "he/she/they"). Keep every item short - it's shown on cards, not read as a report.
+summary: ONE sentence, under 25 words - where you stand and the strongest direction.
+strengths: 3-4 proof points, each under 9 words, number first when the resume has one (e.g. "₹24 Cr revenue across 4 cities").
 roles: 4 or 5 roles they could credibly apply for now or within 6-12 months, best fit first. For each:
 - title: the job title recruiters use in India job posts;
 - fit: 0-100, honest (how ready they are today);
-- level: e.g. "Same level", "Step up", "Lateral move into a new field";
-- why: one or two lines tied to real evidence in the resume;
+- level: 2-3 words, e.g. "Same level", "Step up", "Adjacent field";
+- why: one line under 20 words, tied to real evidence in the resume;
 - salary_band: typical fixed CTC range in India for this role at their experience, in LPA (e.g. "₹28-40 LPA"), and the city if it changes things;
-- gaps: up to 3 specific gaps to close for this role;
-- next_steps: up to 3 concrete actions (a certification, a project to highlight, a story to prepare, a kind of company to target);
+- gaps: up to 3 specific gaps, each under 12 words;
+- next_steps: up to 3 concrete actions, each under 14 words (a certification, a project to highlight, a story to prepare, a kind of company to target);
 - search_terms: 2-3 short job-title keywords to search job sites with.
 Include at least one step-up role and, if it fits, one adjacent field. ${TRUTH_RULE}`,
         input: [candidateBlock(profile), extra?.goal ? `=== WHAT THEY WANT NEXT ===\n${extra.goal}` : ""].filter(Boolean).join("\n\n"),

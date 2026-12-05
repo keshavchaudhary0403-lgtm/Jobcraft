@@ -3,13 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowUpRight, Check, CircleDashed, Compass, IndianRupee, Map as MapIcon, RotateCcw, Sparkles, Target } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, ChevronDown, CircleDashed, Compass, IndianRupee, Map as MapIcon, RotateCcw, Sparkles, Target } from "lucide-react";
 import type { CareerMap } from "@/lib/tasks";
 import { Spinner, Working, useAsk } from "@/components/client-ui";
 import { useGenerate } from "@/components/useGenerate";
 import { createClient } from "@/lib/supabase/client";
 
 type MapData = CareerMap & { made_at?: string; goal?: string };
+/** Maps made before the shorter format have a 2-3 sentence summary: the banner shows the first. */
+const firstSentence = (t: string) => t.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? t;
 const tone = (fit: number) => (fit >= 75 ? { bar: "bg-good", text: "text-good", label: "Ready now" } : fit >= 55 ? { bar: "bg-ocean", text: "text-ocean", label: "Within reach" } : { bar: "bg-clay", text: "text-clay", label: "Stretch" });
 
 /**
@@ -24,6 +26,7 @@ export function CareerClient({ initial, target, hasResume, userId }: { initial: 
   const { run, busy, error } = useGenerate<CareerMap>("career_map");
   const [ask, dialog] = useAsk();
   const [sel, setSel] = useState(0);
+  const [proof, setProof] = useState(false);
   const role = map?.roles[Math.min(sel, (map?.roles.length ?? 1) - 1)];
 
   async function make() {
@@ -41,43 +44,52 @@ export function CareerClient({ initial, target, hasResume, userId }: { initial: 
   return (
     <div className="space-y-5">
       {dialog}
-      <header className="pt-2 fade-up">
-        <h1 className="text-[2.6rem] font-bold leading-none">Career map<span className="text-clay">.</span></h1>
-        <p className="mt-2 text-[1rem] text-muted">The roles you can credibly go for next, and what it takes to get there.</p>
-      </header>
-
-      <section className="card fade-up p-5 sm:p-6">
-        <label className="label">What do you want next? <span className="text-faint">· optional</span></label>
-        <div className="flex flex-wrap gap-3">
-          <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Step up to a regional role, or move into a startup" className="field min-w-0 flex-1" style={{ minWidth: 240 }} />
+      <header className="flex flex-wrap items-end justify-between gap-4 pt-2 fade-up">
+        <div>
+          <h1 className="text-[2.6rem] font-bold leading-none">Career map<span className="text-clay">.</span></h1>
+          <p className="mt-2 text-[1rem] text-muted">The roles you can credibly go for next, and what it takes.</p>
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="What do you want next? (optional)" aria-label="What do you want next? (optional)" className="field h-11 min-w-0 flex-1 sm:w-[320px] sm:flex-none" />
           <button className="btn btn-clay h-11 px-5" onClick={make} disabled={busy || !hasResume}>
-            {busy ? <Spinner /> : map ? <RotateCcw size={15} /> : <Sparkles size={15} />} {map ? "Remake my map" : "Make my career map"}
+            {busy ? <Spinner /> : map ? <RotateCcw size={15} /> : <Sparkles size={15} />} {map ? "Remake" : "Make my career map"}
           </button>
         </div>
-        {!hasResume && <p className="mt-2 text-[0.86rem] text-mustard-ink">Add your resume in <Link href="/profile" className="font-semibold underline">My profile</Link> first - the map is built from it.</p>}
-        {error && <p className="mt-2 flex items-center gap-1.5 text-sm text-bad"><AlertCircle size={14} /> {error}</p>}
-      </section>
+      </header>
+      {!hasResume && <p className="text-[0.86rem] text-mustard-ink">Add your resume in <Link href="/profile" className="font-semibold underline">My profile</Link> first - the map is built from it.</p>}
+      {error && <p className="flex items-center gap-1.5 text-sm text-bad"><AlertCircle size={14} /> {error}</p>}
 
       {busy && !map ? (
         <Working title="Mapping your next roles" steps={["Reading your resume...", "Matching it to roles in the Indian market...", "Pay bands, gaps and next steps..."]} />
       ) : map ? (
         <div className={`space-y-5 transition ${busy ? "opacity-50" : ""}`}>
-          <section className="dark-card hero-band fade-up grid gap-5 p-6 text-white lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[0.8rem] font-semibold uppercase tracking-[0.14em] text-white/80"><MapIcon size={14} /> Where you stand</div>
-              <p className="mt-2 max-w-3xl text-[1.05rem] leading-relaxed">{map.summary}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {map.strengths.map((s) => <span key={s} className="rounded-full bg-white/12 px-3 py-1 text-[0.82rem] font-semibold ring-1 ring-white/15">{s}</span>)}
+          <section className="dark-card hero-band fade-up p-5 text-white sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>
+                <div className="flex items-center gap-2 text-[0.76rem] font-semibold uppercase tracking-[0.14em] text-white/75"><MapIcon size={13} /> Where you stand</div>
+                <p className="mt-1.5 text-[1.05rem] font-semibold leading-snug">{firstSentence(map.summary)}</p>
+              </div>
+              <div className="flex gap-2">
+                {(["Ready now", "Within reach", "Stretch"] as const).map((label, n) => (
+                  <div key={label} data-tone={n} className="stat-tile w-[88px] rounded-2xl px-2 py-2.5 text-center">
+                    <div className="font-display text-[1.5rem] font-bold leading-none tabular-nums">{map.roles.filter((r) => tone(r.fit).label === label).length}</div>
+                    <div className="mt-1 text-[0.72rem] text-white/85">{label}</div>
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2 lg:w-[300px]">
-              {(["Ready now", "Within reach", "Stretch"] as const).map((label, n) => (
-                <div key={label} data-tone={n} className="stat-tile rounded-2xl px-3 py-3 text-center">
-                  <div className="font-display text-[1.7rem] font-bold leading-none tabular-nums">{map.roles.filter((r) => tone(r.fit).label === label).length}</div>
-                  <div className="mt-1 text-[0.74rem] text-white/85">{label}</div>
-                </div>
-              ))}
-            </div>
+            {map.strengths.length > 0 && (
+              <div className="mt-3">
+                <button onClick={() => setProof(!proof)} aria-expanded={proof} className="flex items-center gap-1 text-[0.82rem] font-semibold text-white/85 hover:text-white">
+                  <ChevronDown size={14} className={`transition ${proof ? "rotate-180" : ""}`} /> Your proof ({map.strengths.length})
+                </button>
+                {proof && (
+                  <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-[0.86rem] text-white/90 md:grid-cols-2">
+                    {map.strengths.map((s) => <li key={s} className="flex gap-2"><Check size={14} className="mt-0.5 shrink-0 text-[var(--hero-accent)]" /> {s}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
           </section>
 
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
