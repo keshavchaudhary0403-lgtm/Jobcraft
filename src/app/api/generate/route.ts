@@ -33,8 +33,10 @@ export async function POST(req: Request) {
   }
 
   const admin = createServiceClient();
-  const gate = await aiLimited(user.id, "generate", profile.feature_limits);
-  if (gate) return gateResponse(gate, "generate");
+  // newer tools have their own switch in the admin panel; the rest count as "Job tools"
+  const feature = task === "cover_letter" || task === "referral" || task === "career_map" ? task : "generate";
+  const gate = await aiLimited(user.id, feature, profile.feature_limits);
+  if (gate) return gateResponse(gate, feature);
   const limits = await checkLimits(admin, user.id, profile);
   if (limits.error) return Response.json({ error: limits.error }, { status: 402 });
   const model = limits.settings.model;

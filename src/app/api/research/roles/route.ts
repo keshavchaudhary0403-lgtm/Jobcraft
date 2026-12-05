@@ -3,10 +3,10 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { aiErrorMessage, checkLimits, logUsage, runStructured, SEARCH_USD, webResearch } from "@/lib/ai";
 import { extractionModel } from "@/lib/careers";
 import { checkJob } from "@/lib/role-search";
+import { featureLimit, gateResponse } from "@/lib/rate-limit";
 import type { Profile } from "@/lib/types";
 
 export const maxDuration = 300;
-const PER_DAY = 5;
 
 const SCHEMA = {
   type: "object", additionalProperties: false, required: ["jobs"],
@@ -31,6 +31,9 @@ export async function POST(req: Request) {
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
   if (!profile?.is_active) return Response.json({ error: "Your account is paused." }, { status: 403 });
+  // searches a day: set per person in the admin panel (Role search); 0 = switched off
+  const PER_DAY = await featureLimit("role_search", profile.feature_limits);
+  if (PER_DAY <= 0) return gateResponse("off", "role_search");
   const since = new Date(Date.now() - 864e5).toISOString();
   const { count } = await supabase.from("role_searches").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
   if ((count ?? 0) >= PER_DAY) return Response.json({ error: `That's ${PER_DAY} searches today - try again tomorrow.` }, { status: 429 });
@@ -38,7 +41,18 @@ export async function POST(req: Request) {
   const admin = createServiceClient();
   const limits = await checkLimits(admin, user.id, profile);
   if (limits.error) return Response.json({ error: limits.error }, { status: 402 });
-  if (limits.demo) return Response.json({ error: "Role search isn't available in the demo." }, { status: 403 });
+  // demo: sample results that open real job-board searches for the role - no AI call, nothing saved
+  if (limits.demo) {
+    const q = encodeURIComponent(role);
+    const where = location || "India";
+    const results = [
+      { title: role, company: "LinkedIn Jobs", location: where, url: `https://www.linkedin.com/jobs/search/?keywords=${q}&location=${encodeURIComponent(where)}`, posted: "Demo sample", site: "linkedin.com", check: "check" },
+      { title: role, company: "Naukri", location: where, url: `https://www.naukri.com/${role.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-jobs`, posted: "Demo sample", site: "naukri.com", check: "check" },
+      { title: role, company: "Indeed", location: where, url: `https://in.indeed.com/jobs?q=${q}&l=${encodeURIComponent(where)}`, posted: "Demo sample", site: "indeed.com", check: "check" },
+    ];
+    await new Promise((r) => setTimeout(r, 1500));
+    return Response.json({ search: { id: `demo-${Date.now()}`, role, location: location || null, results, created_at: new Date().toISOString() }, left: PER_DAY - (count ?? 0) });
+  }
 
   try {
     const research = await webResearch({

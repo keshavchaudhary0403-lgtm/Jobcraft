@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   if (!profile.is_active) return Response.json({ error: "Your account is paused." }, { status: 403 });
 
   const admin = createServiceClient();
-  const gate = await aiLimited(user.id, "generate", profile.feature_limits);
-  if (gate) return gateResponse(gate, "generate");
+  const gate = await aiLimited(user.id, "company_brief", profile.feature_limits);
+  if (gate) return gateResponse(gate, "company_brief");
   const limits = await checkLimits(admin, user.id, profile);
   if (limits.error) return Response.json({ error: limits.error }, { status: 402 });
   const model = limits.settings.model;

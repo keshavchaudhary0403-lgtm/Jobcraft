@@ -43,14 +43,19 @@ export async function overLimit(key: string, max: number, windowSec: number): Pr
  * Returns "off" if the feature is switched off for them, "limited" if they're going too fast, else null.
  */
 export async function aiLimited(userId: string, feature: FeatureKey, userLimits?: FeatureLimits | null): Promise<"off" | "limited" | null> {
+  const max = await featureLimit(feature, userLimits);
+  if (max <= 0) return "off";
+  return (await overLimit(`ai:${feature}:${userId}`, max, FEATURES[feature].window)) ? "limited" : null;
+}
+
+/** This person's limit for a feature (person → app default → built-in); 0 = switched off. */
+export async function featureLimit(feature: FeatureKey, userLimits?: FeatureLimits | null): Promise<number> {
   let appLimits: FeatureLimits | null = null;
   try {
     const { data } = await createServiceClient().from("app_settings").select("feature_limits").eq("id", 1).maybeSingle();
     appLimits = (data?.feature_limits as FeatureLimits) ?? null;
   } catch {}
-  const max = effectiveLimit(feature, userLimits, appLimits);
-  if (max <= 0) return "off";
-  return (await overLimit(`ai:${feature}:${userId}`, max, FEATURES[feature].window)) ? "limited" : null;
+  return effectiveLimit(feature, userLimits, appLimits);
 }
 
 export function gateResponse(gate: "off" | "limited", feature: FeatureKey) {
