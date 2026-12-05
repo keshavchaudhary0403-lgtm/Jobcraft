@@ -30,7 +30,7 @@ export async function GET() {
     // India date of the event
     const day = new Date(new Date(r.created_at).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
     daily[day] = (daily[day] ?? 0) + inr;
-    active.add(r.user_id);
+    if (r.user_id) active.add(r.user_id);
   }
   // Which provider keys are set on the server (never the keys themselves).
   const keys = { openai: !!process.env.OPENAI_API_KEY, anthropic: !!process.env.ANTHROPIC_API_KEY };

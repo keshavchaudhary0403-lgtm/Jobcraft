@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { runStructured, type ModelId } from "./ai";
+import { runStructured, type ModelId, type Usage } from "./ai";
 import type { BoardJob } from "./discover";
 
 /**
@@ -61,9 +61,10 @@ const SCHEMA = {
 } as const;
 
 /** The open positions on a careers page, as board jobs. */
-export async function extractJobs(company: string, pageUrl: string, page: { text: string; links: PageLink[] }): Promise<BoardJob[]> {
-  const { data } = await runStructured<{ jobs: { title: string; location: string | null; url: string | null; team: string | null }[] }>({
-    model: extractionModel(),
+export async function extractJobs(company: string, pageUrl: string, page: { text: string; links: PageLink[] }): Promise<{ jobs: BoardJob[]; usage: Usage | null; model: ModelId }> {
+  const model = extractionModel();
+  const { data, usage } = await runStructured<{ jobs: { title: string; location: string | null; url: string | null; team: string | null }[] }>({
+    model,
     name: "careers_jobs",
     schema: SCHEMA,
     effort: "low",
@@ -87,5 +88,5 @@ If the page shows no open positions, return an empty list.`,
     seen.add(id);
     out.push({ ext_id: `cp-${id}`, role: title, location: j.location ?? "", url, posted_at: null, team: j.team ?? "" });
   }
-  return out.slice(0, 300);
+  return { jobs: out.slice(0, 300), usage, model };
 }

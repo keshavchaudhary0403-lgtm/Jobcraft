@@ -52,6 +52,7 @@ type Settings = {
   demo_enabled: boolean;
   voice_name: string;
   feature_limits: FeatureLimits;
+  careers_ai?: boolean;
   keys?: { openai: boolean; anthropic: boolean };
 };
 type Section = "overview" | "people" | "ai" | "features" | "demo";
@@ -74,6 +75,12 @@ const SPEND_LABEL: Record<string, string> = {
   parse_resume: "Resume upload",
   resume_import: "Resume upload",
   detect_job: "Job auto-fill",
+  cover_letter: "Cover letters",
+  referral: "Referral finder",
+  career_map: "Career map",
+  company_brief: "Company briefs",
+  role_search: "Role search",
+  careers_scan: "Careers pages (automatic)",
 };
 const SECTIONS: { key: Section; label: string; icon: React.ElementType }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -375,6 +382,19 @@ export function AdminUsers({ meId }: { meId: string }) {
                   </div>
                 ))}
               </div>
+              <section className="card flex flex-wrap items-center gap-4 p-5">
+                <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>
+                  <div className="font-display text-[1.1rem] font-bold leading-tight">Read careers pages with AI <span className="chip ml-1 bg-line-2 align-middle text-muted">Automatic</span></div>
+                  <p className="mt-1 text-[0.84rem] leading-snug text-muted">
+                    The only AI that runs without anyone clicking. Once a day it lists the openings on company careers pages for Discover, and only for pages that changed.
+                    Costs a few rupees a month, shown as &quot;Careers pages&quot; in AI &amp; spending and counted toward the total budget. Off: those pages stop updating; job feeds keep working.
+                  </p>
+                </div>
+                <Switch on={settings.careers_ai !== false} onChange={async (v) => {
+                  if (!v && (await ask({ title: "Stop reading careers pages?", body: "Jobs from company careers pages (Stanza Living, Awfis, Urban Company...) stop updating in Discover. Job feeds from other companies keep working.", confirm: "Turn off", danger: true })) === null) return;
+                  saveSettings({ careers_ai: v });
+                }} />
+              </section>
               <section className="card grid gap-5 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
                 <div>
                   <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-plum text-white"><AudioLines size={16} /></span><h2 className="text-[1.35rem] font-bold leading-none">Voice practice</h2></div>

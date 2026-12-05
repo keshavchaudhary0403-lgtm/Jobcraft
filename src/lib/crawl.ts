@@ -3,6 +3,7 @@ import { CATALOG } from "./catalog";
 import { allowedByRobots, fetchBoard, nearby, type Ats, type BoardJob } from "./discover";
 import { extractJobs, looksLikeJobs, pageHash, pageText, type PageLink } from "./careers";
 import { refreshWatch, type Watch } from "./discover-server";
+import { getSettings, logUsage, overTotalBudget } from "./ai";
 
 export type Company = { id: string; name: string; ats: Ats; slug: string; grp?: string; crawled_at: string | null; page_hash?: string | null; needs_browser?: boolean };
 const UA = { "User-Agent": "JobcraftBot/1.0 (+https://jobcraft-sooty.vercel.app; job listings for job seekers)" };
@@ -38,7 +39,15 @@ export async function ingestCareersPage(db: SupabaseClient, c: Company, page: { 
     await db.from("catalog_companies").update({ crawled_at: now, last_error: null, needs_browser: false }).eq("id", c.id);
     return -1; // unchanged
   }
-  const jobs = await extractJobs(c.name, c.slug, page);
+  // AI runs here without anyone clicking: only if the admin allows it and the total budget has room
+  const settings = await getSettings(db);
+  const skip = !settings.careers_ai ? "Reading careers pages with AI is switched off (Admin)" : (await overTotalBudget(db, settings)) ? "Monthly AI budget reached" : null;
+  if (skip) {
+    await db.from("catalog_companies").update({ crawled_at: now, last_error: skip }).eq("id", c.id);
+    return 0;
+  }
+  const { jobs, usage, model } = await extractJobs(c.name, c.slug, page);
+  await logUsage(db, { userId: null, feature: "careers_scan", model, usage });
   return storeJobs(db, c, jobs, { page_hash: hash, needs_browser: false });
 }
 
