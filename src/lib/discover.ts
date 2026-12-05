@@ -319,29 +319,55 @@ export function htmlToText(html: string): string {
 const STOP = new Set(["and", "of", "the", "for", "a", "an", "in", "to", "with", "at", "i", "ii", "iii", "iv", "sr", "jr", "senior", "junior", "principal", "staff"]);
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w));
 const stem = (w: string) => w.slice(0, 5);
-const LEVEL = new Set(["manag", "execu", "assoc", "direc", "vp", "offic", "speci", "analy", "consu", "coord", "inter", "repre", "head", "lead"]);
+const LEVEL = new Set(["manag", "execu", "assoc", "direc", "vp", "offic", "speci", "analy", "cnslt", "coord", "inter", "repre", "head", "lead"]);
+
+// seniority: 1 junior, 2 manager / lead, 3 head and above (stems)
+const RANK: Record<string, number> = {
+  inter: 1, assoc: 1, analy: 1, execu: 1, speci: 1, coord: 1, repre: 1, assis: 1, train: 1, agent: 1,
+  manag: 2, lead: 2, cnslt: 2, super: 2,
+  head: 3, direc: 3, vp: 3, chief: 3, gm: 3, presi: 3, offic: 3,
+};
+// words that don't change what the job is (place, shift, team, "global")
+const NEUTRAL = new Set(["team", "group", "india", "north", "south", "east", "west", "centr", "zone", "zonal", "regio", "city", "state", "globa", "apac", "emea", "remot", "hybri", "night", "shift", "contr", "urgen", "new", "role", "posit", "level", "grade", "hirin", "openi", "deput", "assis", "manag", "ops"].map(stem));
+// "consultant" and "consumer" share a stem - keep them apart; "ops" = "operations"
+const SAME: Record<string, string> = { ops: "opera", consultant: "cnslt", consultants: "cnslt", consulting: "cnslt" };
 
 /**
- * Free match score (0-100, no AI): how much of the user's target role is in the job's title - its field
- * words ("operations", "regional") count fully, level words ("head", "manager") a little. A job the user
- * can't work at (not their city, India or open remote) loses 40%.
+ * Free match score (0-100, no AI), from the job title:
+ * - how much of the role the user wants is in it: field words ("operations", "regional") count fully,
+ *   level words ("head", "manager") a little;
+ * - minus other field words the job adds: "Sales Operations" or "Finance Operations" is a different job
+ *   from "Head of Operations";
+ * - minus a lower level than the role wanted (an Associate job for a Head);
+ * - a job the user can't work at (not their city, India or open remote) loses 40%.
  */
 export function scoreJob(job: { role: string; location: string; team?: string }, me: { target?: string | null; title?: string | null; city?: string | null }) {
-  const have = new Set([...words(job.role), ...words(job.team ?? "")].map(stem));
+  const norm = (w: string) => SAME[w] ?? stem(w);
+  const jobWords = [...new Set(words(job.role).map(norm))];
+  const have = new Set([...jobWords, ...words(job.team ?? "").map(norm)]);
   // level words ("manager", "executive"...) say less about the job than its field ("operations", "finance")
   const weight = (w: string) => (LEVEL.has(w) ? 0.35 : 1);
+  const levelOf = (ws: string[]) => Math.max(0, ...ws.map((w) => RANK[w] ?? 0));
+  const jobLevel = levelOf(jobWords);
   // only the role part: "Regional Operations Head in co-living / PropTech" -> "Regional Operations Head"
   const role = (t?: string | null) => (t ?? "").split(/\s(?:in|at|for|with)\s|[/(|,]/i)[0];
-  const frac = (t?: string | null) => {
-    const want = [...new Set(words(role(t)).map(stem))];
+  const fit = (t?: string | null) => {
+    const want = [...new Set(words(role(t)).map(norm))];
     const total = want.reduce((n, w) => n + weight(w), 0);
-    return total ? want.filter((w) => have.has(w)).reduce((n, w) => n + weight(w), 0) / total : 0;
+    if (!total) return 0;
+    const covered = want.filter((w) => have.has(w)).reduce((n, w) => n + weight(w), 0) / total;
+    if (!covered) return 0;
+    // field words in the job title that the wanted role doesn't have
+    const extra = jobWords.filter((w) => !want.includes(w) && !LEVEL.has(w) && !RANK[w] && !NEUTRAL.has(w) && !/^\d/.test(w)).length;
+    const matched = want.filter((w) => have.has(w) && !LEVEL.has(w)).length || 1;
+    const focus = matched / (matched + 0.6 * extra);
+    const gap = jobLevel ? levelOf(want) - jobLevel : 0;
+    const level = gap >= 2 ? 0.6 : gap === 1 ? 0.85 : 1;
+    return covered * focus * level;
   };
   // the better of: the role they want, the role they have
-  const title = Math.max(frac(me.target), frac(me.title));
-  const loc = job.location.toLowerCase();
-  const city = (me.city ?? "").toLowerCase().split(/[,(]/)[0].trim();
-  const place = nearby(loc, city) ? 1 : 0;
+  const title = Math.max(fit(me.target), fit(me.title));
+  const place = nearby(job.location.toLowerCase(), me.city) ? 1 : 0;
   return Math.round(100 * title * (place ? 1 : 0.6));
 }
 

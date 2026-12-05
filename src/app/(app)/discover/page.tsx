@@ -41,7 +41,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const fromCatalog: Found[] = (catalog ?? [])
     .filter((j) => seen.get(j.id) !== "saved")
     .map((j) => ({ ...j, watch_id: null, kind: "catalog" as const, status: (seen.get(j.id) === "dismissed" ? "dismissed" : "new") as Found["status"], score: scoreJob({ role: j.role, location: j.location ?? "" }, me) }))
-    .filter((j) => !words.length || j.score >= 30)
+    .filter((j) => !words.length || j.score >= 15)
     .sort((a, b) => b.score - a.score)
     .slice(0, 300);
   // followed companies' jobs are re-scored here too, so every job is ranked the same way
