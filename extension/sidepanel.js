@@ -123,6 +123,67 @@ function referLinks(job) {
     ${network && !network.schools?.length && !network.past?.length ? `<div class="muted" style="margin-top:8px;font-size:12px">Run "Find referrers" on any job in Jobcraft once to add your college and ex-colleague searches here.</div>` : ""}`;
 }
 
+/* ---------- Outreach: write the connection note + message to the hiring team, right here ---------- */
+function outreachCard(job) {
+  const people = (job.contacts || []).slice(0, 3);
+  const rows = people.length
+    ? people.map((c, i) => `<div class="person"><span class="person-ico">${ICON.person}</span><a class="person-text" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:none"><b>${esc(c.name)} ↗</b>${c.title ? `<span>${esc(c.title)}</span>` : ""}</a><button class="btn btn-soft out-go" data-i="${i}">Write</button></div>`).join("")
+    : `<button class="btn btn-soft out-go" data-i="-1">Write to the hiring manager / recruiter</button>`;
+  return `<div class="card" id="outreach">
+    <div class="desc-head"><b>${people.length ? "Hiring team · write outreach" : "Write outreach"}</b><span class="pill info">Uses AI credit</span></div>
+    <p class="muted" style="margin:0 0 10px">A LinkedIn connection note and message about their real problem and your strongest result. Saves the job too.</p>
+    <div class="people">${rows}</div>
+    <div class="out-result"></div>
+  </div>`;
+}
+
+function wireOutreach(job) {
+  for (const b of document.querySelectorAll("#outreach .out-go")) b.onclick = () => writeOutreach(job, Number(b.dataset.i), b);
+}
+
+/** The job's id in Jobcraft: the one already known for this page, else save it now (a duplicate's id is reused). */
+async function jobId(job) {
+  const r = known.get(current.url);
+  if (r?.id) return r.id;
+  const payload = { site: job.site, url: job.url, company: val("company"), role: val("role"), location: val("location"), jd: job.jd, website: job.website || "", logo: await logoData(job.logoUrl), contacts: job.contacts || [] };
+  const res = await fetch(`${BASE}/api/jobs/save`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 409 && data.duplicate?.id) { known.set(current.url, { kind: "exists", ...data.duplicate }); return data.duplicate.id; }
+  if (res.ok && data.id) { known.set(current.url, { kind: "saved", id: data.id, by: "link" }); return data.id; }
+  throw new Error(res.status === 401 ? "login" : data.error || "save");
+}
+
+async function writeOutreach(job, i, btn) {
+  const out = document.querySelector("#outreach .out-result");
+  const person = i >= 0 ? (job.contacts || [])[i] : null;
+  const all = document.querySelectorAll("#outreach .out-go");
+  all.forEach((b) => (b.disabled = true));
+  const label = btn.textContent;
+  btn.textContent = "Writing...";
+  out.innerHTML = "";
+  try {
+    const id = await jobId(job);
+    renderActions(job);
+    const res = await fetch(`${BASE}/api/generate`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task: "outreach", applicationId: id, extra: person ? { contact: [person.name, person.title].filter(Boolean).join(", ") } : undefined }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.data) throw new Error(data.error || "AI");
+    const o = data.data;
+    // the note has LinkedIn's 250-character cap; the message is kept under 110 words
+    const block = (title, text, limit, unit) => { const n = unit === "words" ? text.trim().split(/\s+/).length : text.length; return `<div style="margin-top:12px"><div class="desc-head"><b>${title}</b><span class="pill ${n > limit ? "warn" : "info"}">${n}/${limit} ${unit}</span></div>
+      <div class="desc out-text">${esc(text)}</div><button class="btn btn-soft out-copy" style="margin-top:8px" data-text="${esc(text)}">${ICON.copy} Copy</button></div>`; };
+    out.innerHTML = `${person?.url ? `<a class="inline-link" style="display:inline-block;margin-top:12px" href="${esc(person.url)}" target="_blank" rel="noreferrer">Open ${esc(person.name)}'s profile ↗</a>` : ""}
+      ${block("Connection note", o.connection_note, 250, "chars")}${block("Message", o.message, 110, "words")}
+      <div class="muted" style="margin-top:8px;font-size:12px">Check every line is true before sending. Also saved in the job's Outreach tab.</div>`;
+    for (const c of out.querySelectorAll(".out-copy")) c.onclick = async () => { await navigator.clipboard.writeText(c.dataset.text); c.innerHTML = `${ICON.tick} Copied`; setTimeout(() => (c.innerHTML = `${ICON.copy} Copy`), 1800); };
+  } catch (e) {
+    const msg = e.message === "login" ? `Log in to <a class="inline-link" href="${BASE}" target="_blank">Jobcraft</a> first, then try again.` : esc(e.message === "AI" || e.message === "save" ? "Couldn't write it right now. Try again in a moment." : e.message);
+    out.innerHTML = `<div class="note warn" style="margin-top:10px">${msg}</div>`;
+  }
+  all.forEach((b) => (b.disabled = false));
+  btn.textContent = label;
+}
+
 function render(job) {
   if (!job || (!job.jd && !job.role)) {
     empty(ICON.doc, "No job on this page", "Open a single job's page. Or highlight the job description, then press recheck below.", job?.isForm ? "" : howTo());
@@ -150,13 +211,14 @@ function render(job) {
       </div>
     </div>
     ${job.closed ? `<div class="note warn"><b>This listing is closed.</b>&nbsp;The company no longer takes applications for it.</div>` : ""}
-    ${team}
+    ${job.company && job.words >= 30 ? outreachCard(job) : team}
     ${job.company ? `<div class="card" id="refer">${referLinks(job)}</div>` : ""}
     ${job.jd ? `<div class="card"><div class="desc-head"><b>Job description</b><span class="pill info">${job.words} words</span></div><div class="desc">${esc(job.jd).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>").replace(/\*\*/g, "")}</div></div>` : ""}
     ${how}
     ${job.waiting && job.words < 30 ? `<div class="note warn">LinkedIn is still loading this job. Press Recheck in a moment.</div>` : job.words < 30 ? `<div class="note warn">Can't find the description? Highlight it on the page, then press Recheck.</div>` : ""}
     <div class="actions" id="actions"></div>`;
   renderActions(job);
+  wireOutreach(job);
   if (job.isForm) wireAutofill();
   showApplied();
   if (!known.has(current.url)) checkSaved(job);

@@ -129,3 +129,8 @@ a.btn { text-decoration: none; }
 .inline-link { color: var(--side); font-weight: 700; }
 #applied { margin-bottom: 0; }
 button.person { width: 100%; border: 0; text-align: left; cursor: pointer; font: inherit; }
+
+/* Outreach card */
+#outreach .person .btn { width: auto; height: 32px; padding: 0 14px; font-size: 13px; flex-shrink: 0; }
+#outreach .out-text { max-height: none; color: var(--ink); white-space: pre-wrap; }
+#outreach .out-copy { height: 36px; font-size: 13px; }
