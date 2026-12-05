@@ -59,7 +59,7 @@ export function VoiceLoop({
     const box = bottom.current?.closest("[data-voice-scroll]") as HTMLElement | null;
     if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [turns]);
-  useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stop(), []);
 
   function stop() {
     live.current = false;

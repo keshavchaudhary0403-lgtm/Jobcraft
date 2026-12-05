@@ -1,5 +1,5 @@
 import { currentUser } from "@/lib/current-user";
-import { aiLimited, gateResponse } from "@/lib/rate-limit";
+import { aiLimited } from "@/lib/rate-limit";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { checkLimits, logUsage, runStructured, type ModelId } from "@/lib/ai";
 import { LIGHT_MODEL, providerOf } from "@/lib/models";

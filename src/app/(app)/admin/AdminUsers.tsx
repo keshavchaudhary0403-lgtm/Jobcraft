@@ -799,7 +799,7 @@ function AdminOverview({
   const byFeature = slice ? slice.by_feature : allByFeature;
   const stats = slice ? { ...allStats, daily: slice.daily, calls: slice.calls, events: slice.events } : allStats;
   const projected = today > 0 ? (total / today) * daysInMonth : total;
-  const budget = who === "all" ? settings.total_monthly_limit_inr : person ? limitOf(person) : null;
+  const budget = who === "all" ? settings.total_monthly_limit_inr : person && person.ai_mode !== "demo" ? limitOf(person) : null; // demo AI is free
   const monthName = nowIst.toLocaleString("en-IN", { month: "long", timeZone: "UTC" });
 
   const days = Array.from({ length: daysInMonth }, (_, i) => {
@@ -840,7 +840,7 @@ function AdminOverview({
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {(who !== "all" ? [
-            { tone: 0, label: "Left this month", value: budget != null ? rupees(Math.max(0, budget - total)) : "No limit", sub: budget != null ? `of ${rupees(budget)}` : "", bar: budget ? Math.max(0, 1 - total / budget) : null, go: () => person && onPerson(person.id) },
+            { tone: 0, label: "Left this month", value: budget != null ? rupees(Math.max(0, budget - total)) : person?.ai_mode === "demo" ? "Free" : "No limit", sub: budget != null ? `of ${rupees(budget)}` : "", bar: budget ? Math.max(0, 1 - total / budget) : null, go: () => person && onPerson(person.id) },
             { tone: 1, label: "Projected by month end", value: rupees(projected), sub: `Day ${today} of ${daysInMonth}`, bar: budget ? projected / budget : today / daysInMonth, warn: budget != null && projected > budget, go: () => person && onPerson(person.id) },
             { tone: 3, label: "AI requests", value: stats.events.toLocaleString("en-IN"), sub: stats.events ? `${rupees(total / stats.events)} each on average` : "None yet", bar: null, go: () => person && onPerson(person.id) },
           ] : [

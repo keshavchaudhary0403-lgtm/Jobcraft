@@ -160,7 +160,6 @@ export function OfferCheckCard({ sessionId, initial }: { sessionId: string; init
   useEffect(() => {
     if (!initial && !started.current) {
       started.current = true;
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       run();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -47,12 +47,13 @@ export async function MyAiUsage({ profile }: { profile: Profile }) {
     return { d, key, v: daily[key] ?? 0, future: d > today };
   });
   const projected = today > 0 ? (spent / today) * daysInMonth : spent;
-  const limit = profile.monthly_limit_inr ?? settings.default_monthly_limit_inr;
   const mode = profile.ai_mode ?? "real";
+  // demo answers cost nothing, so a demo account has no limit to show
+  const limit = mode === "demo" ? null : profile.monthly_limit_inr ?? settings.default_monthly_limit_inr;
   const share = limit ? spent / limit : 0;
 
   const tiles = [
-    { label: "Left this month", value: limit != null ? rupees(Math.max(0, limit - spent)) : "No limit", sub: limit != null ? `of ${rupees(limit)}` : "", bar: limit ? Math.max(0, 1 - share) : null },
+    { label: "Left this month", value: limit != null ? rupees(Math.max(0, limit - spent)) : mode === "demo" ? "Free" : "No limit", sub: limit != null ? `of ${rupees(limit)}` : "", bar: limit ? Math.max(0, 1 - share) : null },
     { label: "Projected by month end", value: rupees(projected), sub: `Day ${today} of ${daysInMonth}`, bar: limit ? projected / limit : today / daysInMonth, warn: limit != null && projected > limit },
     { label: "AI requests", value: uses.toLocaleString("en-IN"), sub: uses ? `${rupees(spent / uses)} each on average` : "None yet", bar: null },
   ];
