@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, ChevronRight, ChevronUp, Compass, House, Map as MapIcon, IndianRupee, LogOut, Menu, Mic, Plus, Settings2, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, ChevronUp, Compass, Gauge, House, Map as MapIcon, IndianRupee, LogOut, Menu, Mic, Plus, Settings2, UserRound, X } from "lucide-react";
 import { Logo, LogoMark } from "./Logo";
 import { LinkedInIcon } from "./icons";
 import { Avatar } from "./ProfilePhoto";
@@ -42,6 +42,10 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
         { href: "/interview", label: "Interview", icon: Mic },
         { href: "/negotiation", label: "Salary", icon: IndianRupee },
       ],
+    },
+    {
+      label: "Account",
+      items: [{ href: "/usage", label: "AI usage", icon: Gauge }],
     },
   ];
 
@@ -165,6 +169,7 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
                 { href: "/discover", label: "Discover", sub: "New jobs at companies you follow", icon: Compass, tone: 2 },
                 { href: "/linkedin", label: "LinkedIn", sub: "Headline, About and skills", icon: LinkedInIcon, tone: 1 },
                 { href: "/profile", label: "My profile", sub: "Details and resume", icon: UserRound, tone: 0 },
+                { href: "/usage", label: "AI usage", sub: "What your AI use costs this month", icon: Gauge, tone: 2 },
                 ...(isAdmin ? [{ href: "/admin", label: "Admin", sub: "People, limits and AI spend", icon: Settings2, tone: 4 }] : []),
               ].map(({ href, label, sub, icon: Icon, tone }) => (
                 <Link key={href} href={href} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-3 active:bg-line-2">

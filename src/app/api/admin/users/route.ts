@@ -23,18 +23,26 @@ export async function GET() {
   const daily: Record<string, number> = {};
   const calls: Record<string, number> = {};
   const active = new Set<string>();
+  // the same numbers per person ("system" = Jobcraft's automatic AI), so the Overview can show one person
+  type Slice = { by_feature: Record<string, number>; daily: Record<string, number>; calls: Record<string, number>; events: number };
+  const per_user: Record<string, Slice> = {};
   for (const r of ev ?? []) {
     const inr = Number(r.cost_usd) * settings.usd_to_inr;
+    const who = (per_user[r.user_id ?? "system"] ??= { by_feature: {}, daily: {}, calls: {}, events: 0 });
+    who.by_feature[r.feature] = (who.by_feature[r.feature] ?? 0) + inr;
+    who.calls[r.feature] = (who.calls[r.feature] ?? 0) + 1;
+    who.events++;
     by_feature[r.feature] = (by_feature[r.feature] ?? 0) + inr;
     calls[r.feature] = (calls[r.feature] ?? 0) + 1;
     // India date of the event
     const day = new Date(new Date(r.created_at).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
     daily[day] = (daily[day] ?? 0) + inr;
+    who.daily[day] = (who.daily[day] ?? 0) + inr;
     if (r.user_id) active.add(r.user_id);
   }
   // Which provider keys are set on the server (never the keys themselves).
   const keys = { openai: !!process.env.OPENAI_API_KEY, anthropic: !!process.env.ANTHROPIC_API_KEY };
-  return Response.json({ users, settings: { ...settings, keys }, total_spent_inr, by_feature, daily, calls, active_users: active.size, events: ev?.length ?? 0 });
+  return Response.json({ users, settings: { ...settings, keys }, total_spent_inr, by_feature, daily, calls, active_users: active.size, events: ev?.length ?? 0, per_user });
 }
 
 /** Create a user: name + (email and/or phone) + password. No email/OTP is sent. */

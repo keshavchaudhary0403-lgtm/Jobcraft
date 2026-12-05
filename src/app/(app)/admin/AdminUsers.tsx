@@ -20,6 +20,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { AI_MODELS, PROVIDER_DEFAULT, PROVIDERS, VOICES, type Provider } from "@/lib/models";
+import { PALETTE, SPEND_LABEL } from "@/lib/usage-labels";
+import { DailyBars } from "@/components/SpendCharts";
 import { FEATURES, FEATURE_KEYS, effectiveLimit, type FeatureKey, type FeatureLimits } from "@/lib/features";
 import { Panel, Meter } from "@/components/ui";
 import { Modal, SaveableNumber, Spinner, useAsk } from "@/components/client-ui";
@@ -63,25 +65,6 @@ const AI_MODES: { value: AiMode; label: string; hint: string }[] = [
   { value: "off", label: "Off", hint: "AI features blocked" },
 ];
 const MODE_CLS: Record<AiMode, string> = { real: "bg-good-soft text-good", demo: "bg-ocean-soft text-ocean", off: "bg-line-2 text-muted" };
-const SPEND_LABEL: Record<string, string> = {
-  analysis: "Match analysis",
-  resume: "Tailored resumes",
-  outreach: "Outreach",
-  linkedin: "LinkedIn",
-  chat: "Practice chat",
-  voice: "Voice calls",
-  interview_report: "Scorecards",
-  offer_check: "Offer checks",
-  parse_resume: "Resume upload",
-  resume_import: "Resume upload",
-  detect_job: "Job auto-fill",
-  cover_letter: "Cover letters",
-  referral: "Referral finder",
-  career_map: "Career map",
-  company_brief: "Company briefs",
-  role_search: "Role search",
-  careers_scan: "Careers pages (automatic)",
-};
 const SECTIONS: { key: Section; label: string; icon: React.ElementType }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "people", label: "People", icon: Users },
@@ -100,6 +83,7 @@ export function AdminUsers({ meId }: { meId: string }) {
   const [total, setTotal] = useState(0);
   const [byFeature, setByFeature] = useState<Record<string, number>>({});
   const [stats, setStats] = useState<{ daily: Record<string, number>; calls: Record<string, number>; active: number; events: number }>({ daily: {}, calls: {}, active: 0, events: 0 });
+  const [perUser, setPerUser] = useState<Record<string, UsageSlice>>({});
   const [section, setSectionRaw] = useState<Section>("overview");
   const [openId, setOpenId] = useState<string | null>(null);
   const [pendingModel, setPendingModel] = useState<string | null>(null);
@@ -129,6 +113,7 @@ export function AdminUsers({ meId }: { meId: string }) {
       setTotal(data.total_spent_inr);
       setByFeature(data.by_feature ?? {});
       setStats({ daily: data.daily ?? {}, calls: data.calls ?? {}, active: data.active_users ?? 0, events: data.events ?? 0 });
+      setPerUser(data.per_user ?? {});
     }
   }, []);
   useEffect(() => {
@@ -220,6 +205,7 @@ export function AdminUsers({ meId }: { meId: string }) {
               total={total}
               byFeature={byFeature}
               stats={stats}
+              perUser={perUser}
               limitOf={limitOf}
               onPerson={setOpenId}
               go={setSection}
@@ -492,6 +478,8 @@ export function AdminUsers({ meId }: { meId: string }) {
 }
 
 type Ask = ReturnType<typeof useAsk>[0];
+/** One person's AI use this month (from /api/admin/users per_user). */
+type UsageSlice = { by_feature: Record<string, number>; daily: Record<string, number>; calls: Record<string, number>; events: number };
 type LimitMode = "default" | "custom" | "off";
 
 /** Everything about one person, edited together and saved once. */
@@ -791,9 +779,10 @@ function Switch({ on, onChange, disabled, title }: { on: boolean; onChange: (v: 
 function AdminOverview({
   users,
   settings,
-  total,
-  byFeature,
-  stats,
+  total: allTotal,
+  byFeature: allByFeature,
+  stats: allStats,
+  perUser,
   limitOf,
   onPerson,
   go,
@@ -803,6 +792,7 @@ function AdminOverview({
   total: number;
   byFeature: Record<string, number>;
   stats: { daily: Record<string, number>; calls: Record<string, number>; active: number; events: number };
+  perUser: Record<string, UsageSlice>;
   limitOf: (u: U) => number | null;
   onPerson: (id: string) => void;
   go: (s: Section) => void;
@@ -814,8 +804,16 @@ function AdminOverview({
   const m = nowIst.getUTCMonth();
   const today = nowIst.getUTCDate();
   const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+
+  // Everyone, or one person ("system" = Jobcraft's automatic AI): the banner and both charts follow it.
+  const [who, setWho] = useState("all");
+  const person = users.find((u) => u.id === who) ?? null;
+  const slice = who === "all" ? null : perUser[who] ?? { by_feature: {}, daily: {}, calls: {}, events: 0 };
+  const total = slice ? Object.values(slice.by_feature).reduce((a, b) => a + b, 0) : allTotal;
+  const byFeature = slice ? slice.by_feature : allByFeature;
+  const stats = slice ? { ...allStats, daily: slice.daily, calls: slice.calls, events: slice.events } : allStats;
   const projected = today > 0 ? (total / today) * daysInMonth : total;
-  const budget = settings.total_monthly_limit_inr;
+  const budget = who === "all" ? settings.total_monthly_limit_inr : person ? limitOf(person) : null;
   const monthName = nowIst.toLocaleString("en-IN", { month: "long", timeZone: "UTC" });
 
   const days = Array.from({ length: daysInMonth }, (_, i) => {
@@ -831,24 +829,40 @@ function AdminOverview({
 
   return (
     <div className="space-y-5 fade-up">
+      {/* Whose usage */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[0.86rem] font-semibold text-muted">Showing</span>
+        <select value={who} onChange={(e) => setWho(e.target.value)} className="field h-10 w-auto min-w-[220px] rounded-full py-0 text-[0.9rem] font-semibold" aria-label="Whose AI usage to show">
+          <option value="all">All users</option>
+          {[...users].sort((a, b) => b.spent_inr - a.spent_inr).map((u) => <option key={u.id} value={u.id}>{nameOf(u)}{u.is_demo ? " (demo)" : ""} · {rupees(u.spent_inr)}</option>)}
+          {perUser.system && <option value="system">Automatic (careers pages)</option>}
+        </select>
+        {person && <button onClick={() => onPerson(person.id)} className="btn btn-ghost btn-sm">Limits & settings <ChevronRight size={13} /></button>}
+        {who !== "all" && <button onClick={() => setWho("all")} className="btn btn-ghost btn-sm"><X size={13} /> All users</button>}
+      </div>
+
       {/* Headline band */}
       <section className="dark-card hero-band grid content-center gap-5 p-6 sm:p-7 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
         <div className="min-w-0 lg:w-[280px]">
-          <div className="text-[0.84rem] text-white/85">Spent in {monthName}</div>
+          <div className="truncate text-[0.84rem] text-white/85">{person ? `${nameOf(person)} · ` : who === "system" ? "Automatic AI · " : ""}Spent in {monthName}</div>
           <div className="mt-1 font-display text-[2.3rem] font-bold leading-none tabular-nums text-white">{rupees(total)}</div>
           {budget != null ? (
             <>
               <Meter value={total / budget} color={total / budget >= 0.9 ? "var(--clay)" : "var(--hero-accent)"} track="rgba(255,255,255,.18)" height={6} className="mt-2.5" />
-              <div className="mt-2 text-[0.86rem] text-white/85"><b className="text-white">{Math.round((total / budget) * 100)}%</b> of {rupees(budget)} monthly budget</div>
+              <div className="mt-2 text-[0.86rem] text-white/85"><b className="text-white">{Math.round((total / budget) * 100)}%</b> of {rupees(budget)} {who === "all" ? "monthly budget" : "monthly limit"}</div>
             </>
-          ) : <div className="mt-2 text-[0.88rem] text-white/85">No total budget set</div>}
+          ) : <div className="mt-2 text-[0.88rem] text-white/85">{who === "all" ? "No total budget set" : who === "system" ? "Counts toward the total budget" : person?.ai_mode === "demo" ? "Demo AI - no cost" : "No monthly limit"}</div>}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {[
+          {(who !== "all" ? [
+            { tone: 0, label: "Left this month", value: budget != null ? rupees(Math.max(0, budget - total)) : "No limit", sub: budget != null ? `of ${rupees(budget)}` : "", bar: budget ? Math.max(0, 1 - total / budget) : null, go: () => person && onPerson(person.id) },
+            { tone: 1, label: "Projected by month end", value: rupees(projected), sub: `Day ${today} of ${daysInMonth}`, bar: budget ? projected / budget : today / daysInMonth, warn: budget != null && projected > budget, go: () => person && onPerson(person.id) },
+            { tone: 3, label: "AI requests", value: stats.events.toLocaleString("en-IN"), sub: stats.events ? `${rupees(total / stats.events)} each on average` : "None yet", bar: null, go: () => person && onPerson(person.id) },
+          ] : [
             { tone: 0, label: "Projected by month end", value: rupees(projected), sub: `Day ${today} of ${daysInMonth}`, bar: budget ? projected / budget : today / daysInMonth, warn: budget != null && projected > budget, go: () => go("ai") },
             { tone: 1, label: "Active this month", value: `${stats.active}/${users.length}`, sub: "Used AI at least once", bar: users.length ? stats.active / users.length : 0, go: () => go("people") },
             { tone: 3, label: "Per active person", value: stats.active ? rupees(total / stats.active) : "None yet", sub: `${stats.events.toLocaleString("en-IN")} AI requests`, bar: null, go: () => go("people") },
-          ].map((k) => (
+          ]).map((k) => (
             <button key={k.label} onClick={k.go} data-tone={k.tone} data-tip={k.sub} className="stat-tile rounded-2xl px-4 py-3 text-left transition hover:bg-white/[.14]">
               <div className="truncate text-[0.78rem] text-white/85">{k.label}</div>
               <div className={`mt-0.5 font-display text-[1.35rem] font-bold leading-tight tabular-nums ${k.warn ? "text-[var(--hero-accent)]" : "text-white"}`}>{k.value}</div>
@@ -867,7 +881,7 @@ function AdminOverview({
         <Panel title="Daily AI spend" sub={`${monthName} · India time`} icon={<TrendingUp size={15} />}>
           <DailyBars days={days} />
         </Panel>
-        <Panel title="Where the money goes" sub="Spend by feature this month" icon={<IndianRupee size={15} />}>
+        <Panel title="Where the money goes" sub={`Spend by feature this month${person ? ` · ${nameOf(person)}` : ""}`} icon={<IndianRupee size={15} />}>
           {features.length === 0 ? (
             <p className="text-muted">No AI use yet this month.</p>
           ) : (
@@ -924,58 +938,5 @@ function AdminOverview({
 }
 
 /** One bar per day of the month (single hue). Hover any day for its exact spend. */
-function DailyBars({ days }: { days: { d: number; key: string; v: number; future: boolean }[] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(...days.map((x) => x.v), 0);
-  const top = max > 0 ? niceCeil(max) : 1;
-  const ticks = [top, top / 2, 0];
-  const h = hover != null ? days[hover] : null;
-  return (
-    <div>
-      <div className="mb-3 flex h-6 items-baseline gap-2 text-[0.9rem]">
-        {h ? (
-          <>
-            <span className="font-semibold tabular-nums">{rupees(h.v)}</span>
-            <span className="text-muted">on {new Date(h.key + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })}{h.future ? " (upcoming)" : ""}</span>
-          </>
-        ) : (
-          <span className="text-muted">Hover a day to see its spend</span>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <div className="flex h-[19rem] w-11 shrink-0 flex-col justify-between text-right text-[0.78rem] tabular-nums text-faint">
-          {ticks.map((t) => <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">{rupees(t)}</span>)}
-        </div>
-        <div className="relative h-[19rem] flex-1">
-          {ticks.map((t, i) => (
-            <div key={t} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-line" style={{ top: `${(i / (ticks.length - 1)) * 100}%` }} />
-          ))}
-          <div className="absolute inset-0 flex items-end gap-[2px]" onMouseLeave={() => setHover(null)}>
-            {days.map((x, i) => (
-              <div key={x.key} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
-                <div
-                  className={`w-full rounded-t-[4px] transition-all duration-500 ${x.future ? "bg-transparent" : hover === i ? "bg-brand-ink" : "bg-brand"}`}
-                  style={{ height: x.v > 0 ? `${Math.max(2, (x.v / top) * 100)}%` : x.future ? "0%" : "2px", opacity: x.v > 0 || x.future ? 1 : 0.25 }}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="ml-[52px] mt-1.5 flex justify-between text-[0.78rem] tabular-nums text-faint">
-        {[1, 8, 15, 22, days.length].map((d) => <span key={d}>{d}</span>)}
-      </div>
-    </div>
-  );
-}
-
-function niceCeil(v: number) {
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  const n = v / p;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
-}
-
-// Distinct hues in a fixed order so no two spend categories look alike.
-const PALETTE = ["#0a5aa8", "#ff6700", "#1fae6a", "#ff9f4a", "#7b61ff", "#12b3a8", "#4c9bef", "#f0508c", "#94a3b8"];
 
 
