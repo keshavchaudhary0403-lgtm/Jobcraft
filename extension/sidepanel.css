@@ -138,3 +138,7 @@ button.person { width: 100%; border: 0; text-align: left; cursor: pointer; font:
 .people.tight { gap: 6px; }
 .people.tight .person { padding: 8px 12px; }
 .people.tight .person-ico { width: 30px; height: 30px; }
+/* light orange accents: referral icons and the outreach pen */
+.people.tight .person-ico { background: #fff4ea; color: var(--clay); }
+#outreach .out-go svg { color: var(--clay); }
+.people.tight .person > svg { color: var(--clay); opacity: .85; }
