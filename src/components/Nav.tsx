@@ -45,7 +45,10 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
     },
     {
       label: "Account",
-      items: [{ href: "/usage", label: "AI usage", icon: Gauge }],
+      items: [
+        { href: "/profile", label: "My profile", icon: UserRound },
+        { href: "/usage", label: "AI usage", icon: Gauge },
+      ],
     },
   ];
 
@@ -86,7 +89,6 @@ export function Nav({ name, isAdmin, jobs, strength, avatarUrl = null }: Props) 
       <div ref={ref} className="relative mt-auto">
         {menu && (
           <div className="pop absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-3xl border border-line bg-card p-2 text-ink shadow-[0_30px_60px_-30px_color-mix(in_srgb,var(--side)_55%,transparent)]">
-            <Link href="/profile" onClick={() => { setMenu(false); setOpen(false); }} className="flex h-11 items-center gap-3 rounded-2xl px-3 text-[0.95rem] hover:bg-line-2"><UserRound size={16} className="text-muted" /> My profile</Link>
             {isAdmin && <Link href="/admin" onClick={() => { setMenu(false); setOpen(false); }} className="flex h-11 items-center gap-3 rounded-2xl px-3 text-[0.95rem] hover:bg-line-2"><Settings2 size={16} className="text-muted" /> Admin</Link>}
             <button onClick={logout} className="flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-[0.95rem] text-bad hover:bg-bad-soft"><LogOut size={16} /> Log out</button>
           </div>
