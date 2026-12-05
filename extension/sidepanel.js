@@ -253,7 +253,7 @@ function renderActions(job) {
     const at = r.status_at ? ` · ${new Date(r.status_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : "";
     html = strip(r.status === "rejected" || r.status === "withdrawn" ? "warn" : "good", ICON.tick, `Already ${STAGE[r.status] || r.status}${at}`, `You're tracking this job in Jobcraft${when ? ` (saved ${when})` : ""}.`) + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
   } else if (r?.kind === "exists" && r.by === "link") {
-    html = strip("info", ICON.tick, "Already in your Jobcraft", `${when ? `Saved ${when} · ` : ""}${r.analysed ? "analysed" : "not analysed yet"}`) + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
+    html = strip("good", ICON.tick, "Already in your Jobcraft", `${when ? `Saved ${when} · ` : ""}${r.analysed ? "analysed" : "not analysed yet"}`) + `<div class="row">${recheck()}${openBtn("Open in Jobcraft")}</div>`;
   } else if (r?.kind === "exists") {
     html = strip("warn", ICON.copy, r.status && r.status !== "saved" ? `Similar job already ${STAGE[r.status] || r.status}` : "Similar job already saved", `${esc(r.role)} at ${esc(r.company)}${r.location ? ` in ${esc(r.location)}` : ""} - same company, role${r.location ? " and city" : ""}.`) +
       `<div class="row three">${recheckIcon()}${openBtn("Open saved job")}<button class="btn btn-outline" id="send" data-force="1">Save anyway</button></div>`;
