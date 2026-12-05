@@ -134,3 +134,7 @@ button.person { width: 100%; border: 0; text-align: left; cursor: pointer; font:
 #outreach .person .btn { width: auto; height: 32px; padding: 0 14px; font-size: 13px; flex-shrink: 0; }
 #outreach .out-text { max-height: none; color: var(--ink); white-space: pre-wrap; }
 #outreach .out-copy { height: 36px; font-size: 13px; }
+#outreach .out-go[data-i="-1"] { height: 42px; font-size: 14px; }
+.people.tight { gap: 6px; }
+.people.tight .person { padding: 8px 12px; }
+.people.tight .person-ico { width: 30px; height: 30px; }

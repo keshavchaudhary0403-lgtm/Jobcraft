@@ -14,6 +14,11 @@ const ICON = {
   ext: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>',
   refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>',
   person: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  people: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 20a6.5 6.5 0 0 0-3-5.5"/></svg>',
+  cap: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/></svg>',
+  bag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+  badge: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17a4 4 0 0 1 8 0"/></svg>',
+  pen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   arrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
 };
 
@@ -113,13 +118,13 @@ function referLinks(job) {
   if (!co) return "";
   const first = (s) => String(s).split(",")[0].trim();
   const rows = [
-    { label: `Your connections at ${co}`, sub: "1st and 2nd degree", href: people(co, true) },
-    ...(network?.schools || []).map((s) => ({ label: `${first(s)} alumni at ${co}`, sub: "Same college", href: people(`${first(s)} ${co}`) })),
-    ...(network?.past || []).filter((p) => coName(p).toLowerCase() !== co.toLowerCase()).map((p) => ({ label: `Ex-${first(p)} at ${co}`, sub: "Worked where you did", href: people(`${first(p)} ${co}`) })),
-    { label: `Recruiters at ${co}`, sub: "Talent acquisition / HR", href: people(`${co} recruiter talent acquisition`) },
+    { icon: ICON.people, label: "Your connections", sub: "1st and 2nd degree", href: people(co, true) },
+    ...(network?.schools || []).map((s) => ({ icon: ICON.cap, label: `${first(s)} alumni`, sub: "Same college", href: people(`${first(s)} ${co}`) })),
+    ...(network?.past || []).filter((p) => coName(p).toLowerCase() !== co.toLowerCase()).map((p) => ({ icon: ICON.bag, label: `Ex-${first(p)} colleagues`, sub: "Worked where you did", href: people(`${first(p)} ${co}`) })),
+    { icon: ICON.badge, label: "Recruiters and HR", sub: "Talent acquisition", href: people(`${co} recruiter talent acquisition`) },
   ];
   return `<div class="desc-head"><b>Get a referral at ${esc(co)}</b><span class="pill info">LinkedIn</span></div>
-    <div class="people">${rows.map((r) => `<a class="person" href="${esc(r.href)}" target="_blank" rel="noreferrer"><span class="person-ico">${ICON.person}</span><span class="person-text"><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></span>${ICON.ext}</a>`).join("")}</div>
+    <div class="people tight">${rows.map((r) => `<a class="person" href="${esc(r.href)}" target="_blank" rel="noreferrer"><span class="person-ico">${r.icon}</span><span class="person-text"><b>${esc(r.label)}</b><span>${esc(r.sub)}</span></span>${ICON.ext}</a>`).join("")}</div>
     ${network && !network.schools?.length && !network.past?.length ? `<div class="muted" style="margin-top:8px;font-size:12px">Run "Find referrers" on any job in Jobcraft once to add your college and ex-colleague searches here.</div>` : ""}`;
 }
 
@@ -128,10 +133,10 @@ function outreachCard(job) {
   const people = (job.contacts || []).slice(0, 3);
   const rows = people.length
     ? people.map((c, i) => `<div class="person"><span class="person-ico">${ICON.person}</span><a class="person-text" href="${esc(c.url)}" target="_blank" rel="noreferrer" style="color:inherit;text-decoration:none"><b>${esc(c.name)} ↗</b>${c.title ? `<span>${esc(c.title)}</span>` : ""}</a><button class="btn btn-soft out-go" data-i="${i}">Write</button></div>`).join("")
-    : `<button class="btn btn-soft out-go" data-i="-1">Write to the hiring manager / recruiter</button>`;
+    : `<button class="btn btn-soft out-go" data-i="-1">${ICON.pen}<span>Write to hiring manager / recruiter</span></button>`;
   return `<div class="card" id="outreach">
     <div class="desc-head"><b>${people.length ? "Hiring team · write outreach" : "Write outreach"}</b><span class="pill info">Uses AI credit</span></div>
-    <p class="muted" style="margin:0 0 10px">A LinkedIn connection note and message about their real problem and your strongest result. Saves the job too.</p>
+    <p class="muted" style="margin:0 0 10px">Connection note + message, ready to paste on LinkedIn.</p>
     <div class="people">${rows}</div>
     <div class="out-result"></div>
   </div>`;
@@ -158,7 +163,7 @@ async function writeOutreach(job, i, btn) {
   const person = i >= 0 ? (job.contacts || [])[i] : null;
   const all = document.querySelectorAll("#outreach .out-go");
   all.forEach((b) => (b.disabled = true));
-  const label = btn.textContent;
+  const label = btn.innerHTML;
   btn.textContent = "Writing...";
   out.innerHTML = "";
   try {
@@ -181,7 +186,7 @@ async function writeOutreach(job, i, btn) {
     out.innerHTML = `<div class="note warn" style="margin-top:10px">${msg}</div>`;
   }
   all.forEach((b) => (b.disabled = false));
-  btn.textContent = label;
+  btn.innerHTML = label;
 }
 
 function render(job) {
