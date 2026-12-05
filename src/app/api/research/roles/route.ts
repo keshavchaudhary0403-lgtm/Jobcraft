@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/current-user";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { aiErrorMessage, checkLimits, logUsage, runStructured, SEARCH_USD, webResearch } from "@/lib/ai";
-import { extractionModel } from "@/lib/careers";
+import { extractionModel } from "@/lib/page-text";
 import { checkJob } from "@/lib/role-search";
 import { featureLimit, gateResponse } from "@/lib/rate-limit";
 import type { Profile } from "@/lib/types";

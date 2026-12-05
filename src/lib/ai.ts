@@ -54,8 +54,6 @@ export type Settings = {
   demo_enabled: boolean;
   voice_name: string;
   feature_limits: Record<string, number>;
-  /** Admin switch: AI reads company careers pages for Discover (runs on its own, daily). */
-  careers_ai: boolean;
 };
 
 const FX_MAX_AGE_MS = 6 * 3600 * 1000; // refresh the live rate every 6 hours
@@ -92,7 +90,6 @@ export async function getSettings(admin: SupabaseClient): Promise<Settings & { m
     demo_enabled: !!data?.demo_enabled,
     voice_name: data?.voice_name ?? "marin",
     feature_limits: (data?.feature_limits as Record<string, number>) ?? {},
-    careers_ai: data?.careers_ai ?? true,
   };
   const stale = !s.fx_updated_at || Date.now() - new Date(s.fx_updated_at).getTime() > FX_MAX_AGE_MS;
   if (s.fx_auto && stale) {
@@ -130,11 +127,6 @@ async function sumCost(admin: SupabaseClient, userId?: string) {
   if (userId) q = q.eq("user_id", userId);
   const { data } = await q;
   return (data ?? []).reduce((t, r) => t + Number(r.cost_usd), 0);
-}
-
-/** Has everyone together (people + Jobcraft's own automatic AI) used up the total monthly budget? */
-export async function overTotalBudget(admin: SupabaseClient, s: Settings) {
-  return s.total_monthly_limit_inr != null && (await sumCost(admin)) * s.usd_to_inr >= s.total_monthly_limit_inr;
 }
 
 export type AiMode = "real" | "demo" | "off";
@@ -183,7 +175,7 @@ export async function checkLimits(admin: SupabaseClient, userId: string, profile
 
 export async function logUsage(
   admin: SupabaseClient,
-  e: { /** null = Jobcraft's own automatic AI (careers pages) */ userId: string | null; sessionId?: string | null; feature: string; model: ModelId; usage?: Usage | null; /** fees beyond tokens, e.g. web searches */ extraUsd?: number },
+  e: { userId: string; sessionId?: string | null; feature: string; model: ModelId; usage?: Usage | null; /** fees beyond tokens, e.g. web searches */ extraUsd?: number },
 ) {
   if (!e.usage) return;
   const { input, cached, cacheWrite, output } = e.usage;
@@ -203,8 +195,7 @@ export async function logUsage(
 export async function spendByUser(admin: SupabaseClient, usdToInr: number) {
   const { data } = await admin.from("usage_events").select("user_id, cost_usd").gte("created_at", monthStartIST());
   const out: Record<string, number> = {};
-  // automatic AI (no person) is kept under "system": in the total, not on anyone's bill
-  for (const r of data ?? []) out[r.user_id ?? "system"] = (out[r.user_id ?? "system"] ?? 0) + Number(r.cost_usd) * usdToInr;
+  for (const r of data ?? []) out[r.user_id] = (out[r.user_id] ?? 0) + Number(r.cost_usd) * usdToInr;
   return out;
 }
 

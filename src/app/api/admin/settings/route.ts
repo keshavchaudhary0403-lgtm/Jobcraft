@@ -15,7 +15,6 @@ export async function PATCH(req: Request) {
     fx_auto?: boolean;
     voice_name?: string;
     feature_limits?: Record<string, number | null>;
-    careers_ai?: boolean;
   };
   const patch: Record<string, unknown> = { id: 1, updated_at: new Date().toISOString() };
   if (body.ai_model !== undefined) {
@@ -35,7 +34,6 @@ export async function PATCH(req: Request) {
     if (!clean) return Response.json({ error: "Limits must be whole numbers, 0 or more." }, { status: 400 });
     patch.feature_limits = clean;
   }
-  if (body.careers_ai !== undefined) patch.careers_ai = !!body.careers_ai;
   if (body.voice_name !== undefined) {
     if (!isVoiceId(body.voice_name)) return Response.json({ error: "Unknown voice" }, { status: 400 });
     patch.voice_name = body.voice_name;

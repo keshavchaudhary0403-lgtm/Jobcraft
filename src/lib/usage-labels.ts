@@ -18,7 +18,6 @@ export const SPEND_LABEL: Record<string, string> = {
   career_map: "Career map",
   company_brief: "Company briefs",
   role_search: "Role search",
-  careers_scan: "Careers pages (automatic)",
 };
 
 // Distinct hues in a fixed order so no two spend categories look alike (charts in admin and AI usage).

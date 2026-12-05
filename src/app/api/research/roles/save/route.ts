@@ -1,8 +1,7 @@
 import { currentUser } from "@/lib/current-user";
 import { createClient } from "@/lib/supabase/server";
 import { BLOCKS_SERVERS } from "@/lib/role-search";
-import { htmlToText } from "@/lib/discover";
-import { pageText } from "@/lib/careers";
+import { htmlToText, pageText } from "@/lib/page-text";
 import { findDomain } from "@/lib/company-brand";
 import { formatCity } from "@/lib/profile-format";
 import { jobKey } from "@/lib/job-dupes";

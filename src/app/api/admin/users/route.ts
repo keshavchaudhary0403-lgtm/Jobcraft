@@ -23,12 +23,12 @@ export async function GET() {
   const daily: Record<string, number> = {};
   const calls: Record<string, number> = {};
   const active = new Set<string>();
-  // the same numbers per person ("system" = Jobcraft's automatic AI), so the Overview can show one person
+  // the same numbers per person, so the Overview can show one person
   type Slice = { by_feature: Record<string, number>; daily: Record<string, number>; calls: Record<string, number>; events: number };
   const per_user: Record<string, Slice> = {};
   for (const r of ev ?? []) {
     const inr = Number(r.cost_usd) * settings.usd_to_inr;
-    const who = (per_user[r.user_id ?? "system"] ??= { by_feature: {}, daily: {}, calls: {}, events: 0 });
+    const who = (per_user[r.user_id] ??= { by_feature: {}, daily: {}, calls: {}, events: 0 });
     who.by_feature[r.feature] = (who.by_feature[r.feature] ?? 0) + inr;
     who.calls[r.feature] = (who.calls[r.feature] ?? 0) + 1;
     who.events++;

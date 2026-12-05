@@ -54,7 +54,6 @@ type Settings = {
   demo_enabled: boolean;
   voice_name: string;
   feature_limits: FeatureLimits;
-  careers_ai?: boolean;
   keys?: { openai: boolean; anthropic: boolean };
 };
 type Section = "overview" | "people" | "ai" | "features" | "demo";
@@ -368,19 +367,6 @@ export function AdminUsers({ meId }: { meId: string }) {
                   </div>
                 ))}
               </div>
-              <section className="card flex flex-wrap items-center gap-4 p-5">
-                <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>
-                  <div className="font-display text-[1.1rem] font-bold leading-tight">Read careers pages with AI <span className="chip ml-1 bg-line-2 align-middle text-muted">Automatic</span></div>
-                  <p className="mt-1 text-[0.84rem] leading-snug text-muted">
-                    The only AI that runs without anyone clicking. Once a day it lists the openings on company careers pages for Discover, and only for pages that changed.
-                    Costs a few rupees a month, shown as &quot;Careers pages&quot; in AI &amp; spending and counted toward the total budget. Off: those pages stop updating; job feeds keep working.
-                  </p>
-                </div>
-                <Switch on={settings.careers_ai !== false} onChange={async (v) => {
-                  if (!v && (await ask({ title: "Stop reading careers pages?", body: "Jobs from company careers pages (Stanza Living, Awfis, Urban Company...) stop updating in Discover. Job feeds from other companies keep working.", confirm: "Turn off", danger: true })) === null) return;
-                  saveSettings({ careers_ai: v });
-                }} />
-              </section>
               <section className="card grid gap-5 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
                 <div>
                   <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-plum text-white"><AudioLines size={16} /></span><h2 className="text-[1.35rem] font-bold leading-none">Voice practice</h2></div>
@@ -805,7 +791,7 @@ function AdminOverview({
   const today = nowIst.getUTCDate();
   const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
 
-  // Everyone, or one person ("system" = Jobcraft's automatic AI): the banner and both charts follow it.
+  // Everyone, or one person: the banner and both charts follow it.
   const [who, setWho] = useState("all");
   const person = users.find((u) => u.id === who) ?? null;
   const slice = who === "all" ? null : perUser[who] ?? { by_feature: {}, daily: {}, calls: {}, events: 0 };
@@ -835,7 +821,6 @@ function AdminOverview({
         <select value={who} onChange={(e) => setWho(e.target.value)} className="field h-10 w-auto min-w-[220px] rounded-full py-0 text-[0.9rem] font-semibold" aria-label="Whose AI usage to show">
           <option value="all">All users</option>
           {[...users].sort((a, b) => b.spent_inr - a.spent_inr).map((u) => <option key={u.id} value={u.id}>{nameOf(u)}{u.is_demo ? " (demo)" : ""} · {rupees(u.spent_inr)}</option>)}
-          {perUser.system && <option value="system">Automatic (careers pages)</option>}
         </select>
         {person && <button onClick={() => onPerson(person.id)} className="btn btn-ghost btn-sm">Limits & settings <ChevronRight size={13} /></button>}
         {who !== "all" && <button onClick={() => setWho("all")} className="btn btn-ghost btn-sm"><X size={13} /> All users</button>}
@@ -844,14 +829,14 @@ function AdminOverview({
       {/* Headline band */}
       <section className="dark-card hero-band grid content-center gap-5 p-6 sm:p-7 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
         <div className="min-w-0 lg:w-[280px]">
-          <div className="truncate text-[0.84rem] text-white/85">{person ? `${nameOf(person)} · ` : who === "system" ? "Automatic AI · " : ""}Spent in {monthName}</div>
+          <div className="truncate text-[0.84rem] text-white/85">{person ? `${nameOf(person)} · ` : ""}Spent in {monthName}</div>
           <div className="mt-1 font-display text-[2.3rem] font-bold leading-none tabular-nums text-white">{rupees(total)}</div>
           {budget != null ? (
             <>
               <Meter value={total / budget} color={total / budget >= 0.9 ? "var(--clay)" : "var(--hero-accent)"} track="rgba(255,255,255,.18)" height={6} className="mt-2.5" />
               <div className="mt-2 text-[0.86rem] text-white/85"><b className="text-white">{Math.round((total / budget) * 100)}%</b> of {rupees(budget)} {who === "all" ? "monthly budget" : "monthly limit"}</div>
             </>
-          ) : <div className="mt-2 text-[0.88rem] text-white/85">{who === "all" ? "No total budget set" : who === "system" ? "Counts toward the total budget" : person?.ai_mode === "demo" ? "Demo AI - no cost" : "No monthly limit"}</div>}
+          ) : <div className="mt-2 text-[0.88rem] text-white/85">{who === "all" ? "No total budget set" : person?.ai_mode === "demo" ? "Demo AI - no cost" : "No monthly limit"}</div>}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {(who !== "all" ? [

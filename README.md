@@ -101,21 +101,5 @@ Discover opens the right search on LinkedIn, Naukri, Indeed, Glassdoor, Foundit 
 (filtered by city and "posted in the last 24 hours / week"); jobs are saved from there with the extension. Jobcraft
 doesn't rebuild job boards. "Search the web" is an on-click AI search (uses AI credit).
 
-### Paused (Dec 2026): daily crawl and the Mac catch-up
-Both are switched off - they read 7,000+ jobs and none were saved. The code is kept in case it's wanted again.
-- To turn the crawl back on: add `"crons": [{ "path": "/api/cron/crawl", "schedule": "30 0 * * *" }]` to `vercel.json`.
-- To turn the Mac catch-up back on: `mv ~/jobcraft-catchup/com.jobcraft.catchup.plist.off ~/Library/LaunchAgents/com.jobcraft.catchup.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.jobcraft.catchup.plist`
-
-How they worked:
-- **Daily crawl** (Vercel Cron, 6:00 IST, `/api/cron/crawl`): reads every company in `src/lib/catalog.ts` -
-  public job feeds (Greenhouse, Lever, Ashby, SmartRecruiters) and careers pages (jobs picked out by a small AI
-  model, only when the page changed). Needs `CRON_SECRET` in Vercel.
-- **Mac catch-up** (LaunchAgent `com.jobcraft.catchup`, 11:45 IST, retries 13:45 / 15:45 / 18:45): careers pages
-  that build their job list in the browser are opened in headless Chrome on the Mac and sent to `/api/cron/ingest`.
-  Files live in `~/jobcraft-catchup/` (outside Desktop - macOS blocks background jobs there): `catchup.mjs`,
-  `run-catchup.sh`, and `secret` (the production `CRON_SECRET`, chmod 600). Log: `~/jobcraft-catchup.log`.
-  - Store the key: `read -s "S?CRON_SECRET: "; printf %s "$S" > ~/jobcraft-catchup/secret; chmod 600 ~/jobcraft-catchup/secret; unset S`
-  - Run now: `~/jobcraft-catchup/run-catchup.sh --force` · list pages only: `/opt/homebrew/bin/node ~/jobcraft-catchup/catchup.mjs --dry`
-  - After changing `scripts/catchup.mjs`, copy it to `~/jobcraft-catchup/` again.
-- Every reader follows robots.txt and identifies itself as `JobcraftBot`. LinkedIn, Naukri and Indeed are not
-  crawled; jobs from those come in through the extension.
+The old company crawler, careers-page AI scanner, Mac catch-up and company watchlist were removed in Dec 2026
+(7,000+ jobs read, none saved). Run `supabase/019_remove_job_catalog.sql` to drop their tables.
