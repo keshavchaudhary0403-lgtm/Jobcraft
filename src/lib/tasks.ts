@@ -331,12 +331,12 @@ missing_numbers: questions for numbers that would make bullets stronger (empty i
     case "outreach":
       return {
         instructions: `Write LinkedIn outreach to the person hiring for this role${extra?.contact ? ` (${extra.contact})` : " (hiring manager or recruiter)"}. Goal: short and human - the reader is busy, so every line must earn its place by showing the candidate fits this role.
-connection_note: under 200 characters (LinkedIn's free limit), one or two short lines, written person to person. Say who the candidate is in a few words (their role / field) and why they want to connect with THIS person (their team, function or the kind of work they lead). NEVER describe or explain what the company does - they work there and already know. No pitch, no job mention, no flattery.
-message: under 70 words, 3 short lines, for after they accept or as a cold InMail:
-- line 1: interest in the exact role, in a few words;
-- line 2: the candidate's single strongest real result that fits this role, with its number;
-- line 3: a confident ask (e.g. a short call, or to be considered).
-Do NOT explain the company's business or its challenges back to them. NO abstract theory, NO lecturing, NO buzzwords, NO flattery, NO hedging. ${TRUTH_RULE}`,
+connection_note: under 200 characters (LinkedIn's free limit), warm and natural, like one professional writing to another. Lead with the WORK the candidate has done that matches this role (what they ran or delivered, e.g. "I've spent 6 years running multi-site property operations and vendor teams") - not their job title. Then a soft reason to connect with this person (their team or the work they lead). NEVER explain what the company does - they work there. No ask for a job, no flattery.
+message: 45-70 words, 3 short parts, warm and confident but not pushy:
+- why this role caught the candidate's attention, tied to their own experience (one line);
+- the 1-2 most relevant things they have actually DONE that match the role's main duties, with real numbers (what they handled and what improved) - experience, not titles;
+- a soft, confident close (e.g. "Would you be open to a quick chat about the role?").
+Do NOT explain the company's business or its challenges back to them, and don't open with "I'm interested in the X role". NO abstract theory, NO lecturing, NO buzzwords, NO flattery, NO hedging. ${TRUTH_RULE}`,
         input: [
           candidateBlock(profile),
           jobBlock(app!),
