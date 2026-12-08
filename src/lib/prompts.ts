@@ -133,8 +133,8 @@ After the resume, list every change you made and why, so I can verify each one i
       }, this might be the hiring manager or a recruiter. The goal is to show that I understand THEIR business and can help solve a real problem they have, not just list what I've done.
 Give me two things, clearly labelled:
 
-1. CONNECTION REQUEST NOTE (under 250 characters), two short lines: one warm, specific, concrete line about their company or work; one friendly line saying I'd love to connect and follow what they're building. Do NOT pitch myself or mention the job here.
-2. OUTREACH MESSAGE (under 110 words). I'll use this either as a follow-up after they accept my request, or as a direct message / InMail if I'm reaching them cold. Structure it as:
+1. CONNECTION REQUEST NOTE (under 200 characters), one or two short lines: who I am in a few words and why I want to connect with this person (their team or the work they lead). Never explain what their company does - they already know. Do NOT pitch myself or mention the job here.
+2. OUTREACH MESSAGE (under 70 words). I'll use this either as a follow-up after they accept my request, or as a direct message / InMail if I'm reaching them cold. Structure it as:
    - One short, warm opening line of genuine interest in the role.
    - One line naming a REAL, specific challenge this company likely faces, drawn from their actual situation in the job description. Base it only on what the JD and their business actually show. Do NOT invent generic theory or lecture them.
    - One or two lines connecting my single strongest real result to solving exactly that challenge.

@@ -65,8 +65,7 @@ export function DiscoverClient({ roles, initialRole, city: profileCity }: { role
         <p className="mt-2 text-[1rem] text-muted">Open the right search on every job site, in one click.</p>
       </header>
 
-      {(
-        <div className="grid items-start gap-5 fade-up lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 fade-up lg:grid-cols-[300px_minmax(0,1fr)]">
           {/* What to search */}
           <aside className="card space-y-5 p-4 lg:sticky lg:top-4">
             <div className="space-y-2.5">
@@ -132,8 +131,7 @@ export function DiscoverClient({ roles, initialRole, city: profileCity }: { role
             </div>
             <p className="flex items-center gap-1.5 text-[0.8rem] text-muted"><Clock size={13} /> Tip: check &quot;Past 24 hours&quot; once a day - early applicants get seen first.</p>
           </section>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

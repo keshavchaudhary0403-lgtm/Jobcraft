@@ -330,19 +330,18 @@ missing_numbers: questions for numbers that would make bullets stronger (empty i
 
     case "outreach":
       return {
-        instructions: `Write LinkedIn outreach to the person hiring for this role${extra?.contact ? ` (${extra.contact})` : " (hiring manager or recruiter)"}. Goal: show the candidate understands THEIR business and can solve a real problem - not just list history.
-connection_note: under 250 characters, two short lines: one warm, specific, concrete line about their company or work; one friendly line saying they'd love to connect and follow what they're building. Do NOT pitch or mention the job.
-message: under 110 words, for after they accept or as a cold InMail:
-- one short warm opening line of genuine interest in the role;
-- one line naming a REAL, specific challenge this company likely faces, drawn only from the JD and their business;
-- one or two lines connecting the candidate's single strongest real result to exactly that challenge;
-- a confident close (e.g. would love to be considered / walk them through how they'd approach it). NO hedging like "if relevant".
-NO abstract theory, NO lecturing, NO buzzwords, NO flattery, NO hedging. ${TRUTH_RULE}`,
+        instructions: `Write LinkedIn outreach to the person hiring for this role${extra?.contact ? ` (${extra.contact})` : " (hiring manager or recruiter)"}. Goal: short and human - the reader is busy, so every line must earn its place by showing the candidate fits this role.
+connection_note: under 200 characters (LinkedIn's free limit), one or two short lines, written person to person. Say who the candidate is in a few words (their role / field) and why they want to connect with THIS person (their team, function or the kind of work they lead). NEVER describe or explain what the company does - they work there and already know. No pitch, no job mention, no flattery.
+message: under 70 words, 3 short lines, for after they accept or as a cold InMail:
+- line 1: interest in the exact role, in a few words;
+- line 2: the candidate's single strongest real result that fits this role, with its number;
+- line 3: a confident ask (e.g. a short call, or to be considered).
+Do NOT explain the company's business or its challenges back to them. NO abstract theory, NO lecturing, NO buzzwords, NO flattery, NO hedging. ${TRUTH_RULE}`,
         input: [
           candidateBlock(profile),
           jobBlock(app!),
           (app!.analysis as Analysis | null)?.real_problem &&
-            `=== RECRUITER'S READ OF THEIR REAL PROBLEM (use as the challenge, in your own words) ===\n${(app!.analysis as Analysis).real_problem}`,
+            `=== WHAT THIS ROLE REALLY NEEDS (only to pick the candidate's most relevant result - do not repeat it to them) ===\n${(app!.analysis as Analysis).real_problem}`,
           answersBlock(app!),
         ]
           .filter(Boolean)

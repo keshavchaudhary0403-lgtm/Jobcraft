@@ -174,11 +174,11 @@ async function writeOutreach(job, i, btn) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.data) throw new Error(data.error || "AI");
     const o = data.data;
-    // the note has LinkedIn's 250-character cap; the message is kept under 110 words
+    // the note has LinkedIn's 200-character cap (free accounts); the message is kept under 70 words
     const block = (title, text, limit, unit) => { const n = unit === "words" ? text.trim().split(/\s+/).length : text.length; return `<div style="margin-top:12px"><div class="desc-head"><b>${title}</b><span class="pill ${n > limit ? "warn" : "info"}">${n}/${limit} ${unit}</span></div>
       <div class="desc out-text">${esc(text)}</div><button class="btn btn-soft out-copy" style="margin-top:8px" data-text="${esc(text)}">${ICON.copy} Copy</button></div>`; };
     out.innerHTML = `${person?.url ? `<a class="inline-link" style="display:inline-block;margin-top:12px" href="${esc(person.url)}" target="_blank" rel="noreferrer">Open ${esc(person.name)}'s profile ↗</a>` : ""}
-      ${block("Connection note", o.connection_note, 250, "chars")}${block("Message", o.message, 110, "words")}
+      ${block("Connection note", o.connection_note, 200, "chars")}${block("Message", o.message, 70, "words")}
       <div class="muted" style="margin-top:8px;font-size:12px">Check every line is true before sending. Also saved in the job's Outreach tab.</div>`;
     for (const c of out.querySelectorAll(".out-copy")) c.onclick = async () => { await navigator.clipboard.writeText(c.dataset.text); c.innerHTML = `${ICON.tick} Copied`; setTimeout(() => (c.innerHTML = `${ICON.copy} Copy`), 1800); };
   } catch (e) {

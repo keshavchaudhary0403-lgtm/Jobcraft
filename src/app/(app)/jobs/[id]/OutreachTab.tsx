@@ -39,8 +39,8 @@ export function OutreachTab({ app, onUpdate }: { app: Application; onUpdate: (p:
 
   const meters = o
     ? [
-        { key: "note", title: "Connection note", icon: <UserPlus size={15} />, text: o.connection_note, used: o.connection_note.length, max: 250, unit: "chars" },
-        { key: "msg", title: "Message", icon: <Send size={15} />, text: o.message, used: words(o.message), max: 110, unit: "words" },
+        { key: "note", title: "Connection note", icon: <UserPlus size={15} />, text: o.connection_note, used: o.connection_note.length, max: 200, unit: "chars" },
+        { key: "msg", title: "Message", icon: <Send size={15} />, text: o.message, used: words(o.message), max: 70, unit: "words" },
       ]
     : [];
 
@@ -129,8 +129,8 @@ export function OutreachTab({ app, onUpdate }: { app: Application; onUpdate: (p:
         ) : (
           <div className="grid h-full gap-4 md:grid-cols-2">
             {[
-              { icon: <UserPlus size={18} />, tone: "bg-brand-soft text-brand", title: "Connection note", limit: "Under 250 characters", lines: [92, 100, 78, 55], bar: 70 },
-              { icon: <Send size={18} />, tone: "bg-mustard-soft text-mustard-ink", title: "Message", limit: "Under 110 words", lines: [100, 96, 88, 100, 92, 70, 84, 40], bar: 55 },
+              { icon: <UserPlus size={18} />, tone: "bg-brand-soft text-brand", title: "Connection note", limit: "Under 200 characters", lines: [92, 100, 78, 55], bar: 70 },
+              { icon: <Send size={18} />, tone: "bg-mustard-soft text-mustard-ink", title: "Message", limit: "Under 70 words", lines: [100, 96, 88, 100, 92, 70, 84, 40], bar: 55 },
             ].map((x) => (
               <div key={x.title} className="card flex flex-col p-5">
                 <div className="flex items-center gap-3">
