@@ -57,7 +57,7 @@ export function JobView({
 }) {
   const router = useRouter();
   const [app, setApp] = useState(initial);
-  const [tab, setTabRaw] = useState<Tab>(TABS.some((t) => t.key === initialTab) && initial.analysis ? (initialTab as Tab) : "overview");
+  const [tab, setTabRaw] = useState<Tab>(TABS.some((t) => t.key === initialTab) && (initial.analysis || (initialTab === "outreach" && initial.outreach)) ? (initialTab as Tab) : "overview");
   const setTab = (t: Tab) => {
     setTabRaw(t);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -167,7 +167,7 @@ export function JobView({
             <button
               key={c.key}
               onClick={() => setTab(c.key)}
-              disabled={!analysed && c.key !== "overview"}
+              disabled={!analysed && c.key !== "overview" && !(c.key === "outreach" && app.outreach)}
               className={`flex items-center gap-3 rounded-[20px] border-[1.5px] px-4 py-3.5 text-left transition disabled:opacity-40 ${on ? "border-side bg-side text-cream" : "border-line bg-card hover:border-brand/40"}`}
             >
               <span data-tone={on || c.done ? undefined : i % 5} className={`tone-chip grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[0.9rem] font-bold ${on ? "bg-cream text-side" : c.done ? "bg-brand text-cream" : "bg-line-2 text-muted"}`}>{c.done && !on ? <Check size={15} strokeWidth={3} /> : String(i + 1).padStart(2, "0")}</span>

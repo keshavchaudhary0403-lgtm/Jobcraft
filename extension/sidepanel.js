@@ -142,6 +142,22 @@ function outreachCard(job) {
   </div>`;
 }
 
+/** Shows a written note + message (just written, or saved earlier for this job - no AI call). */
+function showOutreach(o, person, saved) {
+  const out = document.querySelector("#outreach .out-result");
+  if (!out || !o?.connection_note) return;
+  // the note has LinkedIn's 200-character cap (free accounts); the message is kept under 70 words
+  const block = (title, text, limit, unit) => { const n = unit === "words" ? text.trim().split(/\s+/).length : text.length; return `<div style="margin-top:12px"><div class="desc-head"><b>${title}</b><span class="pill ${n > limit ? "warn" : "info"}">${n}/${limit} ${unit}</span></div>
+    <div class="desc out-text">${esc(text)}</div><button class="btn btn-soft out-copy" style="margin-top:8px" data-text="${esc(text)}">${ICON.copy} Copy</button></div>`; };
+  out.innerHTML = `${saved ? `<div class="note good" style="margin-top:12px">Already written for this job - no AI used. Press Write again only if you want a new version.</div>` : ""}
+    ${person?.url ? `<a class="inline-link" style="display:inline-block;margin-top:12px" href="${esc(person.url)}" target="_blank" rel="noreferrer">Open ${esc(person.name)}'s profile ↗</a>` : ""}
+    ${block("Connection note", o.connection_note, 200, "chars")}${block("Message", o.message, 70, "words")}
+    <div class="muted" style="margin-top:8px;font-size:12px">Check every line is true before sending. Also saved in the job's Outreach tab.</div>`;
+  for (const c of out.querySelectorAll(".out-copy")) c.onclick = async () => { await navigator.clipboard.writeText(c.dataset.text); c.innerHTML = `${ICON.tick} Copied`; setTimeout(() => (c.innerHTML = `${ICON.copy} Copy`), 1800); };
+  // once written, the buttons become "Write again" (that one does use AI credit)
+  for (const b of document.querySelectorAll("#outreach .out-go")) b.innerHTML = b.dataset.i === "-1" ? `${ICON.pen}<span>Write again</span>` : "Write again";
+}
+
 function wireOutreach(job) {
   for (const b of document.querySelectorAll("#outreach .out-go")) b.onclick = () => writeOutreach(job, Number(b.dataset.i), b);
 }
@@ -165,7 +181,8 @@ async function writeOutreach(job, i, btn) {
   all.forEach((b) => (b.disabled = true));
   const label = btn.innerHTML;
   btn.textContent = "Writing...";
-  out.innerHTML = "";
+  out.querySelector(".out-err")?.remove();
+  let ok = false;
   try {
     const id = await jobId(job);
     renderActions(job);
@@ -173,20 +190,15 @@ async function writeOutreach(job, i, btn) {
       body: JSON.stringify({ task: "outreach", applicationId: id, extra: person ? { contact: [person.name, person.title].filter(Boolean).join(", ") } : undefined }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.data) throw new Error(data.error || "AI");
-    const o = data.data;
-    // the note has LinkedIn's 200-character cap (free accounts); the message is kept under 70 words
-    const block = (title, text, limit, unit) => { const n = unit === "words" ? text.trim().split(/\s+/).length : text.length; return `<div style="margin-top:12px"><div class="desc-head"><b>${title}</b><span class="pill ${n > limit ? "warn" : "info"}">${n}/${limit} ${unit}</span></div>
-      <div class="desc out-text">${esc(text)}</div><button class="btn btn-soft out-copy" style="margin-top:8px" data-text="${esc(text)}">${ICON.copy} Copy</button></div>`; };
-    out.innerHTML = `${person?.url ? `<a class="inline-link" style="display:inline-block;margin-top:12px" href="${esc(person.url)}" target="_blank" rel="noreferrer">Open ${esc(person.name)}'s profile ↗</a>` : ""}
-      ${block("Connection note", o.connection_note, 200, "chars")}${block("Message", o.message, 70, "words")}
-      <div class="muted" style="margin-top:8px;font-size:12px">Check every line is true before sending. Also saved in the job's Outreach tab.</div>`;
-    for (const c of out.querySelectorAll(".out-copy")) c.onclick = async () => { await navigator.clipboard.writeText(c.dataset.text); c.innerHTML = `${ICON.tick} Copied`; setTimeout(() => (c.innerHTML = `${ICON.copy} Copy`), 1800); };
+    known.set(current.url, { ...(known.get(current.url) || {}), outreach: data.data });
+    showOutreach(data.data, person);
+    ok = true;
   } catch (e) {
     const msg = e.message === "login" ? `Log in to <a class="inline-link" href="${BASE}" target="_blank">Jobcraft</a> first, then try again.` : esc(e.message === "AI" || e.message === "save" ? "Couldn't write it right now. Try again in a moment." : e.message);
-    out.innerHTML = `<div class="note warn" style="margin-top:10px">${msg}</div>`;
+    out.insertAdjacentHTML("afterbegin", `<div class="note warn out-err" style="margin-top:10px">${msg}</div>`); // a saved version (if any) stays below
   }
   all.forEach((b) => (b.disabled = false));
-  btn.innerHTML = label;
+  if (!ok) btn.innerHTML = label;
 }
 
 function render(job) {
@@ -227,7 +239,7 @@ function render(job) {
   if (job.isForm) wireAutofill();
   showApplied();
   if (!known.has(current.url)) checkSaved(job);
-  else reportClosed(job, known.get(current.url));
+  else { const k = known.get(current.url); reportClosed(job, k); if (k?.outreach) showOutreach(k.outreach, null, true); }
 }
 
 /*
@@ -274,7 +286,7 @@ async function checkSaved(job) {
     if (!res.ok) return;
     const { match, network: net } = await res.json();
     if (net) { network = net; const box = document.getElementById("refer"); if (box && current.job) box.innerHTML = referLinks(current.job); }
-    if (match) { known.set(url, { kind: "exists", ...match }); reportClosed(job, match); }
+    if (match) { known.set(url, { kind: "exists", ...match }); reportClosed(job, match); if (current.url === url && match.outreach) showOutreach(match.outreach, null, true); }
     if (current.url === url && current.job) renderActions(current.job);
   } catch {}
 }
